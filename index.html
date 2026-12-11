@@ -1,0 +1,1919 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thai Mini-Games Arcade — เล่นคนเดียว &amp; Kahoot Party</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Kanit', 'Inter', sans-serif;
+      background-color: #0b1120;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .glass-card {
+      background: rgba(30, 41, 59, 0.74);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .game-card-hover {
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .game-card-hover:hover { transform: translateY(-4px); }
+    .num-tile {
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+      user-select: none;
+    }
+    .num-tile:active:not(:disabled) { transform: scale(0.95); }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.94) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop { animation: popIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    #qr-container img, #qr-container canvas {
+      margin: 0 auto;
+      border-radius: 0.75rem;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-slate-100">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <button id="btn-home" class="flex items-center gap-2.5 text-left group focus:outline-none min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/25 shrink-0 group-hover:scale-105 transition-transform">
+          <i data-lucide="gamepad-2" class="w-5 h-5 text-white"></i>
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight truncate">ศูนย์รวมมินิเกมส์</h1>
+          <p id="nav-subtitle" class="text-xs text-slate-400 truncate">เลือกโหมดการเล่น</p>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div id="nav-room-pill" class="hidden items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-xs font-semibold text-indigo-200 tabular-nums">
+          <i data-lucide="radio" class="w-3.5 h-3.5 text-emerald-400"></i>
+          <span id="nav-room-text">PIN: 000000</span>
+        </div>
+        <div id="nav-score-pill" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-800/90 border border-slate-700/70 text-xs sm:text-sm">
+          <i data-lucide="trophy" class="w-4 h-4 text-amber-400"></i>
+          <span id="global-score" class="font-bold text-amber-300 tabular-nums">0</span>
+        </div>
+        <button id="btn-sound" title="เปิด/ปิดเสียง" class="p-2 rounded-xl bg-slate-800/90 border border-slate-700/70 hover:bg-slate-700/80 text-slate-200 transition-colors">
+          <i id="icon-sound" data-lucide="volume-2" class="w-5 h-5"></i>
+        </button>
+        <button id="btn-back" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-medium text-slate-200 transition-colors">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          <span id="btn-back-label">กลับ</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8">
+
+    <!-- ==================== 1. WELCOME SCREEN ==================== -->
+    <section id="view-welcome" class="space-y-8 animate-pop max-w-3xl mx-auto py-4 sm:py-8">
+      <div class="text-center space-y-2">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 4 มินิเกมส์ • โจทย์ไม่ซ้ำ 10,000+ รูปแบบ
+        </span>
+        <h2 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">เลือกวิธีเล่นได้เลย</h2>
+        <p class="text-sm sm:text-base text-slate-400">ฝึกคนเดียวแบบสบายๆ หรือเปิดห้องแข่งกับเพื่อนแบบ Kahoot</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <button id="choose-solo" class="game-card-hover text-left glass-card rounded-3xl p-6 sm:p-7 hover:border-emerald-400/60 hover:shadow-2xl hover:shadow-emerald-500/10 space-y-4 group">
+          <div class="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform">
+            <i data-lucide="user" class="w-8 h-8"></i>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="text-2xl font-bold text-white group-hover:text-emerald-300 transition-colors">เล่นคนเดียว</h3>
+            <p class="text-sm text-slate-400 leading-relaxed">เข้าไปหัดเล่นทั้ง 4 เกมส์ได้ทันที ไม่ต้องสร้างห้อง ไม่ต้องรอใคร</p>
+          </div>
+          <div class="pt-2 flex items-center gap-1.5 text-sm font-semibold text-emerald-400">
+            <span>เริ่มฝึกซ้อมเลย</span>
+            <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform"></i>
+          </div>
+        </button>
+
+        <button id="choose-multi" class="game-card-hover text-left glass-card rounded-3xl p-6 sm:p-7 hover:border-indigo-400/60 hover:shadow-2xl hover:shadow-indigo-500/15 space-y-4 group">
+          <div class="w-16 h-16 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400 group-hover:scale-105 transition-transform">
+            <i data-lucide="users" class="w-8 h-8"></i>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="text-2xl font-bold text-white group-hover:text-indigo-300 transition-colors">เล่นหลายคน (ปาร์ตี้)</h3>
+            <p class="text-sm text-slate-400 leading-relaxed">ผู้สร้างห้องเป็นจอหลัก (ไม่นับเป็นผู้เล่น) มี QR Code ให้เพื่อนสแกนเข้ามาแข่งคะแนนตามความเร็ว</p>
+          </div>
+          <div class="pt-2 flex items-center gap-1.5 text-sm font-semibold text-indigo-400">
+            <span>สร้างห้อง / เข้าร่วมห้อง</span>
+            <i data-lucide="arrow-right" class="w-4 h-4 group-hover:translate-x-1 transition-transform"></i>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 2. MULTIPLAYER CHOICE ==================== -->
+    <section id="view-multi-choice" class="hidden space-y-6 animate-pop max-w-3xl mx-auto">
+      <div class="text-center space-y-1">
+        <h2 class="text-2xl sm:text-3xl font-bold text-white">โหมดเล่นหลายคน</h2>
+        <p class="text-sm text-slate-400">เลือกสร้างห้องเป็นเซิร์ฟหลัก หรือตั้งชื่อเพื่อเข้าร่วมห้อง</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Create Room Card (Host is Game Master, not a player) -->
+        <div class="glass-card rounded-2xl p-6 space-y-4 border-indigo-500/30 flex flex-col justify-between">
+          <div class="space-y-4">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300">
+                <i data-lucide="monitor" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <h3 class="text-lg font-bold text-white">สร้างห้อง (ผู้คุมเกม / จอหลัก)</h3>
+                <p class="text-xs text-slate-400">ผู้สร้างห้องไม่นับเป็นผู้เล่น ทำหน้าที่แสดงโจทย์ เวลา และคุมเกม</p>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-indigo-950/40 border border-indigo-500/20 text-xs text-indigo-200 space-y-1">
+              <div>• สร้างรหัส PIN 6 หลัก และ QR Code อัตโนมัติ</div>
+              <div>• เลือกจำนวนข้อ เวลาต่อข้อ และเกมส์ที่จะเล่นได้</div>
+              <div>• จบเกมส์แสดงอันดับคะแนนรวมของทุกคน</div>
+            </div>
+          </div>
+          <button id="btn-create-room" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold text-white text-sm flex items-center justify-center gap-2 transition-colors shadow-lg shadow-indigo-500/20">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i> เปิดห้องเลย (เป็นเซิร์ฟหลัก)
+          </button>
+        </div>
+
+        <!-- Join Room Card -->
+        <div class="glass-card rounded-2xl p-6 space-y-4 border-cyan-500/30">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-xl bg-cyan-500/20 border border-cyan-400/30 flex items-center justify-center text-cyan-300">
+              <i data-lucide="log-in" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <h3 class="text-lg font-bold text-white">เข้าร่วมห้อง (ผู้เล่น)</h3>
+              <p class="text-xs text-slate-400">ตั้งชื่อเล่นและกรอกรหัสห้อง 6 หลัก (หรือสแกน QR)</p>
+            </div>
+          </div>
+          <div class="space-y-3">
+            <div>
+              <label class="text-xs font-medium text-slate-300 block mb-1">ชื่อเล่นของคุณ <span class="text-rose-400">*</span></label>
+              <input id="join-name-input" type="text" maxlength="18" placeholder="ต้องตั้งชื่อก่อนเข้าห้อง (เช่น ฟ้า)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            </div>
+            <div>
+              <label class="text-xs font-medium text-slate-300 block mb-1">รหัสห้อง 6 หลัก <span class="text-rose-400">*</span></label>
+              <input id="join-pin-input" type="text" inputmode="numeric" maxlength="6" placeholder="เช่น 482910" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white tracking-widest tabular-nums placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            </div>
+          </div>
+          <div id="join-error" class="hidden text-xs text-rose-400"></div>
+          <button id="btn-join-room" class="w-full py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 font-semibold text-white text-sm flex items-center justify-center gap-2 transition-colors shadow-lg shadow-cyan-500/20">
+            <i data-lucide="arrow-right-circle" class="w-4 h-4"></i> เข้าร่วมห้อง
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. ROOM LOBBY (HOST QR + CONFIG + PLAYERS) ==================== -->
+    <section id="view-room-lobby" class="hidden space-y-6 animate-pop max-w-4xl mx-auto">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
+        <!-- Left: Room PIN & QR Code -->
+        <div class="md:col-span-5 glass-card rounded-2xl p-6 text-center space-y-4 border-indigo-500/30">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+            <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> สแกน QR Code เพื่อเข้าห้อง
+          </div>
+          <div class="bg-white p-3.5 rounded-2xl inline-block shadow-xl">
+            <div id="qr-container"></div>
+          </div>
+          <div class="space-y-1">
+            <div class="text-xs text-slate-400">รหัสห้อง (PIN)</div>
+            <div id="room-pin-big" class="text-3xl font-extrabold tracking-widest text-white tabular-nums">000 000</div>
+          </div>
+          <div id="room-conn-status" class="text-xs px-3 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 text-slate-300">
+            กำลังเปิดเซิร์ฟหลัก...
+          </div>
+        </div>
+
+        <!-- Right: Players + Host Settings & Start -->
+        <div class="md:col-span-7 glass-card rounded-2xl p-6 flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                <i data-lucide="users" class="w-5 h-5 text-indigo-400"></i>
+                ผู้เล่นในห้อง (<span id="room-player-count">0</span>)
+              </h3>
+              <label id="host-bots-wrap" class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <input id="room-bots-toggle" type="checkbox" class="w-4 h-4 accent-indigo-500" />
+                <span>เพิ่ม AI คู่แข่ง (3 บอท)</span>
+              </label>
+            </div>
+            <div id="room-players-grid" class="grid grid-cols-2 gap-2.5 max-h-44 overflow-y-auto"></div>
+          </div>
+
+          <!-- Host Settings: Question Count & Time Limit -->
+          <div id="host-start-controls" class="space-y-4 pt-4 border-t border-slate-800">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs text-slate-400 block mb-1">จำนวนข้อที่จะเล่น</label>
+                <select id="host-q-count" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-400">
+                  <option value="5">5 ข้อ</option>
+                  <option value="10" selected>10 ข้อ</option>
+                  <option value="15">15 ข้อ</option>
+                  <option value="20">20 ข้อ</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs text-slate-400 block mb-1">เวลาต่อข้อ</label>
+                <select id="host-time-limit" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-400">
+                  <option value="30">30 วินาที</option>
+                  <option value="45" selected>45 วินาที</option>
+                  <option value="60">60 วินาที</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="host-start-err" class="hidden text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 px-3 py-2 rounded-xl"></div>
+
+            <div class="text-xs font-medium text-slate-400">หัวหน้าห้องเลือกเกมส์เพื่อเริ่มพร้อมกัน:</div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button data-host-start="game24" class="p-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-sm font-semibold text-emerald-300 flex items-center gap-2 transition-colors">
+                <i data-lucide="calculator" class="w-4 h-4"></i> 1. เกมส์ 24
+              </button>
+              <button data-host-start="wordguess" class="p-3 rounded-xl bg-amber-600/20 hover:bg-amber-600/35 border border-amber-500/40 text-sm font-semibold text-amber-300 flex items-center gap-2 transition-colors">
+                <i data-lucide="languages" class="w-4 h-4"></i> 2. ทายคำศัพท์
+              </button>
+              <button data-host-start="riddles" class="p-3 rounded-xl bg-violet-600/20 hover:bg-violet-600/35 border border-violet-500/40 text-sm font-semibold text-violet-300 flex items-center gap-2 transition-colors">
+                <i data-lucide="brain" class="w-4 h-4"></i> 3. ปัญหาเชาวน์
+              </button>
+              <button data-host-start="military" class="p-3 rounded-xl bg-lime-600/20 hover:bg-lime-600/35 border border-lime-500/40 text-sm font-semibold text-lime-300 flex items-center gap-2 transition-colors">
+                <i data-lucide="shield-alert" class="w-4 h-4"></i> 4. คำถามทหาร
+              </button>
+            </div>
+          </div>
+
+          <div id="guest-wait-msg" class="hidden p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-center text-sm text-indigo-200">
+            เข้าห้องสำเร็จแล้ว! กำลังรอหัวหน้าห้องตั้งค่าและเลือกเกมส์...
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3B. HOST LIVE STAGE (KAHOOT BIG SCREEN) ==================== -->
+    <section id="view-host-stage" class="hidden space-y-5 animate-pop max-w-3xl mx-auto">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="text-xs font-medium text-indigo-300">หน้าจอหลัก (หัวหน้าห้อง • ไม่นับเป็นผู้เล่น)</span>
+          <h2 id="hs-game-title" class="text-2xl font-bold text-white">เกมส์</h2>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <span id="hs-progress" class="px-3 py-1.5 rounded-full text-xs font-bold bg-slate-800 border border-slate-700 text-slate-200 tabular-nums">ข้อ 1 / 10</span>
+          <span id="hs-timer" class="px-4 py-1.5 rounded-full text-base font-extrabold bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 tabular-nums">45s</span>
+        </div>
+      </div>
+
+      <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+        <div id="hs-timer-bar" class="h-full bg-cyan-400 transition-all duration-500" style="width: 100%"></div>
+      </div>
+
+      <!-- Prompt Display -->
+      <div class="glass-card rounded-2xl p-6 space-y-4">
+        <div class="text-xs text-slate-400 uppercase tracking-wider">โจทย์ข้อปัจจุบัน</div>
+        <div id="hs-prompt-box" class="text-xl sm:text-2xl font-bold text-white leading-relaxed"></div>
+        <div id="hs-sub-box" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+
+        <!-- Round Solution Reveal (Hidden until round ends) -->
+        <div id="hs-solution-box" class="hidden rounded-xl p-4 bg-emerald-500/15 border border-emerald-500/40 space-y-1">
+          <div class="text-xs font-bold text-emerald-300">เฉลย / วิธีทำ</div>
+          <div id="hs-solution-text" class="text-base font-semibold text-white"></div>
+          <div class="text-xs text-slate-300 pt-1">กำลังขึ้นข้อถัดไปอัตโนมัติ...</div>
+        </div>
+      </div>
+
+      <!-- Player Answer Status Grid (Who answered / Waiting) -->
+      <div class="glass-card rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span>สถานะการตอบของผู้เล่น</span>
+          <span id="hs-answered-count" class="font-bold text-indigo-300 tabular-nums">0 / 0 คน</span>
+        </div>
+        <div id="hs-players-status" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 3C. MULTIPLAYER FINAL PODIUM ==================== -->
+    <section id="view-podium" class="hidden space-y-6 animate-pop max-w-2xl mx-auto">
+      <div class="glass-card rounded-3xl p-6 sm:p-8 text-center space-y-6">
+        <div class="w-20 h-20 mx-auto rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300">
+          <i data-lucide="crown" class="w-10 h-10"></i>
+        </div>
+        <div class="space-y-1">
+          <div class="text-xs font-semibold text-indigo-300 uppercase tracking-wider">จบเกมส์แล้ว</div>
+          <h2 class="text-3xl font-extrabold text-white">ตารางอันดับคะแนนรวม</h2>
+          <p id="podium-subtitle" class="text-sm text-slate-400">สรุปผลคะแนนจากความถูกต้องและความเร็ว</p>
+        </div>
+
+        <div id="podium-list" class="space-y-2.5 text-left"></div>
+
+        <div id="podium-host-actions" class="hidden flex-wrap items-center justify-center gap-3 pt-2">
+          <button id="podium-back-room" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-semibold text-white text-sm flex items-center gap-2 transition-colors">
+            <i data-lucide="layout-grid" class="w-4 h-4"></i> กลับห้องรอเพื่อเลือกเกมส์ใหม่
+          </button>
+        </div>
+        <div id="podium-guest-wait" class="hidden text-sm text-indigo-300">
+          รอหัวหน้าห้องเลือกเกมส์ถัดไป...
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. SOLO GAME HUB ==================== -->
+    <section id="view-lobby" class="hidden space-y-8 animate-pop">
+      <div class="text-center space-y-2 max-w-2xl mx-auto">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          <i data-lucide="user" class="w-3.5 h-3.5"></i> โหมดเล่นคนเดียว (ฝึกซ้อม)
+        </span>
+        <h2 class="text-2xl sm:text-4xl font-bold text-white tracking-tight">เลือกเกมส์ที่ต้องการฝึกได้เลย</h2>
+        <p class="text-sm sm:text-base text-slate-400">คลังโจทย์สุ่มไม่ซ้ำ 10,000+ รูปแบบ พร้อมบันทึกสถิติสูงสุด</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+        <button data-launch="game24" class="game-card-hover text-left glass-card rounded-2xl p-5 sm:p-6 hover:border-emerald-500/50 hover:shadow-xl hover:shadow-emerald-500/10 flex flex-col justify-between gap-4 group">
+          <div class="flex items-start justify-between gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+              <i data-lucide="calculator" class="w-7 h-7"></i>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 tabular-nums">
+              สถิติ: <span id="best-game24">0</span>
+            </span>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="text-xl font-bold text-white group-hover:text-emerald-300 transition-colors">1. เกมส์ 24</h3>
+            <p class="text-sm text-slate-400">ได้ 24 เป๊ะรับคะแนนเต็ม หากได้ ±1 (23 หรือ 25) รับครึ่งคะแนน แสดงวิธีทำเมื่อหมดเวลา</p>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-sm font-medium text-emerald-400">
+            <span>24 = 100% • ±1 = 50%</span>
+            <span class="inline-flex items-center gap-1">เล่นเลย <i data-lucide="arrow-right" class="w-4 h-4"></i></span>
+          </div>
+        </button>
+
+        <button data-launch="wordguess" class="game-card-hover text-left glass-card rounded-2xl p-5 sm:p-6 hover:border-amber-500/50 hover:shadow-xl hover:shadow-amber-500/10 flex flex-col justify-between gap-4 group">
+          <div class="flex items-start justify-between gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+              <i data-lucide="languages" class="w-7 h-7"></i>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-500/20 tabular-nums">
+              สถิติ: <span id="best-wordguess">0</span>
+            </span>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="text-xl font-bold text-white group-hover:text-amber-300 transition-colors">2. เกมส์ทายคำศัพท์</h3>
+            <p class="text-sm text-slate-400">ทายคำศัพท์ภาษาอังกฤษจากคำใบ้ภาษาไทย 6 หมวดหมู่ พร้อมระบบกันซ้ำ</p>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-sm font-medium text-amber-400">
+            <span>6 หมวดหมู่ • 6 หัวใจ</span>
+            <span class="inline-flex items-center gap-1">เล่นเลย <i data-lucide="arrow-right" class="w-4 h-4"></i></span>
+          </div>
+        </button>
+
+        <button data-launch="riddles" class="game-card-hover text-left glass-card rounded-2xl p-5 sm:p-6 hover:border-violet-500/50 hover:shadow-xl hover:shadow-violet-500/10 flex flex-col justify-between gap-4 group">
+          <div class="flex items-start justify-between gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-400 shrink-0">
+              <i data-lucide="brain" class="w-7 h-7"></i>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-violet-500/10 text-violet-300 border border-violet-500/20 tabular-nums">
+              สถิติ: <span id="best-riddles">0</span>
+            </span>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="text-xl font-bold text-white group-hover:text-violet-300 transition-colors">3. เกมส์ทายปัญหาเชาวน์</h3>
+            <p class="text-sm text-slate-400">ปัญหาเชาวน์และตรรกะสุ่มไม่ซ้ำ 10,000+ รูปแบบ พร้อมคำอธิบายเฉลย</p>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-sm font-medium text-violet-400">
+            <span>10 ข้อ/รอบ • ไม่ซ้ำโจทย์</span>
+            <span class="inline-flex items-center gap-1">เล่นเลย <i data-lucide="arrow-right" class="w-4 h-4"></i></span>
+          </div>
+        </button>
+
+        <button data-launch="military" class="game-card-hover text-left glass-card rounded-2xl p-5 sm:p-6 hover:border-lime-500/50 hover:shadow-xl hover:shadow-lime-500/10 flex flex-col justify-between gap-4 group">
+          <div class="flex items-start justify-between gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-lime-500/15 border border-lime-500/30 flex items-center justify-center text-lime-400 shrink-0">
+              <i data-lucide="shield-alert" class="w-7 h-7"></i>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-lime-500/10 text-lime-300 border border-lime-500/20 tabular-nums">
+              สถิติ: <span id="best-military">0</span>
+            </span>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="text-xl font-bold text-white group-hover:text-lime-300 transition-colors">4. เกมส์ถามคำถามเกี่ยวกับทหาร</h3>
+            <p class="text-sm text-slate-400">ยศทหาร 3 เหล่าทัพ, ประวัติศาสตร์, รหัส NATO และยุทธวิธี</p>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-sm font-medium text-lime-400">
+            <span>10 ข้อ/รอบ • เลื่อนยศ</span>
+            <span class="inline-flex items-center gap-1">เล่นเลย <i data-lucide="arrow-right" class="w-4 h-4"></i></span>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== GAME 1: GAME 24 (SOLO & GUEST PLAYER) ==================== -->
+    <section id="view-game24" class="hidden space-y-5 animate-pop max-w-2xl mx-auto">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-2xl font-bold text-emerald-400 flex items-center gap-2">
+            <i data-lucide="calculator" class="w-6 h-6"></i> เกมส์ 24
+          </h2>
+          <p class="text-sm text-slate-400">ได้ 24 เป๊ะรับ 100% • ได้ ±1 (23 หรือ 25) รับครึ่งคะแนน • ยิ่งเร็วยิ่งได้เยอะ</p>
+        </div>
+        <span id="g24-round-badge" class="hidden px-3 py-1 rounded-full text-xs font-bold bg-slate-800 border border-slate-700 text-slate-200 tabular-nums">ข้อ 1 / 10</span>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3">
+        <div class="glass-card rounded-xl p-3 text-center">
+          <div class="text-xs text-slate-400">คะแนนรอบนี้</div>
+          <div id="g24-score" class="text-xl font-bold text-emerald-400 tabular-nums">0</div>
+        </div>
+        <div class="glass-card rounded-xl p-3 text-center">
+          <div class="text-xs text-slate-400">ชนะต่อเนื่อง</div>
+          <div id="g24-streak" class="text-xl font-bold text-amber-400 tabular-nums">0</div>
+        </div>
+        <div class="glass-card rounded-xl p-3 text-center">
+          <div class="text-xs text-slate-400">เวลา</div>
+          <div id="g24-timer" class="text-xl font-bold text-cyan-400 tabular-nums">45s</div>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-6">
+        <div id="g24-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4"></div>
+
+        <div class="flex items-center justify-center gap-3">
+          <button data-op="+" class="g24-op w-14 h-12 rounded-xl bg-slate-800 border border-slate-700 hover:border-emerald-400 text-xl font-bold text-white transition-all">+</button>
+          <button data-op="-" class="g24-op w-14 h-12 rounded-xl bg-slate-800 border border-slate-700 hover:border-emerald-400 text-xl font-bold text-white transition-all">−</button>
+          <button data-op="*" class="g24-op w-14 h-12 rounded-xl bg-slate-800 border border-slate-700 hover:border-emerald-400 text-xl font-bold text-white transition-all">×</button>
+          <button data-op="/" class="g24-op w-14 h-12 rounded-xl bg-slate-800 border border-slate-700 hover:border-emerald-400 text-xl font-bold text-white transition-all">÷</button>
+        </div>
+
+        <div id="g24-status" class="min-h-[3rem] flex items-center justify-center text-center text-sm px-4 py-2 rounded-xl bg-slate-900/70 border border-slate-800 text-slate-300">
+          แตะตัวเลขแรก → เลือกเครื่องหมาย → แตะตัวเลขที่สอง
+        </div>
+
+        <div id="g24-near-wrap" class="hidden justify-center">
+          <button id="g24-claim-half" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm flex items-center gap-2 shadow-lg shadow-amber-500/20 transition-all">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            <span>ยืนยันส่งคำตอบ (±1 รับครึ่งคะแนน)</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+          <div class="flex items-center gap-2">
+            <button id="g24-undo" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium text-slate-200 flex items-center gap-1.5 transition-colors">
+              <i data-lucide="undo-2" class="w-4 h-4"></i> ย้อนกลับ
+            </button>
+            <button id="g24-reset" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium text-slate-200 flex items-center gap-1.5 transition-colors">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i> รีเซ็ตเลข
+            </button>
+          </div>
+          <button id="g24-next" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold text-white flex items-center gap-1.5 transition-colors">
+            ข้อถัดไป <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== GAME 2: WORD GUESS ==================== -->
+    <section id="view-wordguess" class="hidden space-y-6 animate-pop max-w-2xl mx-auto">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-2xl font-bold text-amber-400 flex items-center gap-2">
+            <i data-lucide="languages" class="w-6 h-6"></i> เกมส์ทายคำศัพท์
+          </h2>
+          <p class="text-sm text-slate-400">ทายคำศัพท์ภาษาอังกฤษให้ทันเวลาก่อนหมดรอบ</p>
+        </div>
+        <select id="wg-category" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm text-slate-200 focus:outline-none focus:border-amber-400">
+          <option value="all">หมวดหมู่: ทั้งหมด</option>
+          <option value="animals">สัตว์ (Animals)</option>
+          <option value="food">อาหาร (Food)</option>
+          <option value="tech">เทคโนโลยี (Tech)</option>
+          <option value="military">การทหาร (Military)</option>
+          <option value="nature">ธรรมชาติ &amp; วิทยาศาสตร์</option>
+          <option value="general">ทั่วไป (General)</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3">
+        <div class="glass-card rounded-xl p-3 text-center">
+          <div class="text-xs text-slate-400">คะแนน</div>
+          <div id="wg-score" class="text-xl font-bold text-amber-400 tabular-nums">0</div>
+        </div>
+        <div class="glass-card rounded-xl p-3 text-center">
+          <div class="text-xs text-slate-400">เวลา / ข้อ</div>
+          <div id="wg-timer" class="text-xl font-bold text-cyan-400 tabular-nums">∞</div>
+        </div>
+        <div class="glass-card rounded-xl p-3 text-center">
+          <div class="text-xs text-slate-400">พลังชีวิต</div>
+          <div id="wg-hearts" class="text-base sm:text-lg font-bold text-rose-400 tracking-wider">❤️❤️❤️❤️❤️❤️</div>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-6">
+        <div class="text-center space-y-2">
+          <span id="wg-cat-badge" class="inline-block px-3 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">ทั่วไป</span>
+          <div class="text-sm text-slate-400">คำใบ้ความหมาย:</div>
+          <div id="wg-hint-th" class="text-xl sm:text-2xl font-bold text-white">...</div>
+        </div>
+
+        <div id="wg-slots" class="flex flex-wrap items-center justify-center gap-2 py-2"></div>
+        <div id="wg-feedback" class="hidden text-center p-3 rounded-xl text-sm font-medium"></div>
+        <div id="wg-keyboard" class="grid grid-cols-7 sm:grid-cols-9 gap-1.5 sm:gap-2"></div>
+
+        <div id="wg-solo-controls" class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+          <button id="wg-reveal-letter" class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-sm font-medium text-amber-300 flex items-center gap-1.5 transition-colors">
+            <i data-lucide="wand-2" class="w-4 h-4"></i> เปิด 1 ตัวอักษร
+          </button>
+          <button id="wg-next" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-sm font-semibold text-white flex items-center gap-1.5 transition-colors">
+            คำถัดไป <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== GAME 3 & 4: QUIZ ENGINE ==================== -->
+    <section id="view-quiz" class="hidden space-y-6 animate-pop max-w-2xl mx-auto">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="quiz-title" class="text-2xl font-bold flex items-center gap-2"></h2>
+          <p id="quiz-subtitle" class="text-sm text-slate-400"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="quiz-timer-badge" class="hidden px-3 py-1 rounded-full text-xs font-extrabold bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 tabular-nums">45s</span>
+          <span id="quiz-progress-badge" class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 border border-slate-700 text-slate-200 tabular-nums">ข้อ 1 / 10</span>
+        </div>
+      </div>
+
+      <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+        <div id="quiz-progress-bar" class="h-full bg-violet-500 transition-all duration-300" style="width: 10%"></div>
+      </div>
+
+      <div id="quiz-question-card" class="glass-card rounded-2xl p-5 sm:p-6 space-y-5">
+        <div class="flex items-center justify-between text-xs text-slate-400">
+          <span id="quiz-tag" class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700">หมวดหมู่</span>
+          <span class="tabular-nums">คะแนนรอบนี้: <strong id="quiz-score" class="text-white">0</strong></span>
+        </div>
+
+        <h3 id="quiz-question-text" class="text-lg sm:text-xl font-semibold text-white leading-relaxed"></h3>
+        <div id="quiz-options" class="grid grid-cols-1 gap-3"></div>
+
+        <div id="quiz-explanation" class="hidden rounded-xl p-4 text-sm leading-relaxed border">
+          <div id="quiz-exp-title" class="font-bold mb-1"></div>
+          <div id="quiz-exp-body" class="text-slate-200"></div>
+        </div>
+
+        <div id="quiz-next-wrap" class="hidden justify-end pt-2">
+          <button id="quiz-next-btn" class="px-5 py-2.5 rounded-xl font-semibold text-white flex items-center gap-1.5 transition-colors">
+            <span>ข้อถัดไป</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="quiz-summary-card" class="hidden glass-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-pop">
+        <div id="quiz-rank-icon" class="w-20 h-20 mx-auto rounded-2xl flex items-center justify-center"></div>
+        <div class="space-y-1">
+          <div class="text-sm text-slate-400">สรุปผลการเล่น</div>
+          <h3 id="quiz-rank-title" class="text-2xl sm:text-3xl font-bold text-white"></h3>
+          <p id="quiz-summary-stats" class="text-slate-300"></p>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button id="quiz-replay-btn" class="px-5 py-2.5 rounded-xl font-semibold text-white flex items-center gap-2 transition-colors">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i> เล่นใหม่อีกครั้ง
+          </button>
+          <button id="quiz-lobby-btn" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-medium text-slate-200 transition-colors">
+            กลับหน้าหลัก
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==================== SOUND & STORAGE ====================
+    const Sound = (() => {
+      let ctx = null, muted = false;
+      function getCtx() {
+        if (!ctx && (window.AudioContext || window.webkitAudioContext)) ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx && ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      }
+      function tone(freq, dur = 0.12, type = 'sine', vol = 0.12, delay = 0) {
+        if (muted) return;
+        const c = getCtx(); if (!c) return;
+        const osc = c.createOscillator(), gain = c.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, c.currentTime + delay);
+        gain.gain.setValueAtTime(vol, c.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + delay + dur);
+        osc.connect(gain); gain.connect(c.destination);
+        osc.start(c.currentTime + delay); osc.stop(c.currentTime + delay + dur);
+      }
+      return {
+        click: () => tone(520, 0.05, 'triangle', 0.08),
+        good: () => { tone(523, 0.1, 'sine', 0.12, 0); tone(659, 0.12, 'sine', 0.12, 0.08); tone(784, 0.18, 'sine', 0.14, 0.16); },
+        half: () => { tone(440, 0.1, 'sine', 0.11, 0); tone(554, 0.15, 'sine', 0.12, 0.09); },
+        bad: () => { tone(220, 0.14, 'sawtooth', 0.09, 0); tone(175, 0.2, 'sawtooth', 0.09, 0.12); },
+        toggle: () => { muted = !muted; return muted; }
+      };
+    })();
+
+    const Store = (() => {
+      const KEY = 'thai_minigames_arcade_v4';
+      let state = { total: 0, best: { game24: 0, wordguess: 0, riddles: 0, military: 0 } };
+      try { const saved = localStorage.getItem(KEY); if (saved) state = { ...state, ...JSON.parse(saved) }; } catch (_) {}
+      function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {} }
+      return {
+        get: () => state,
+        addGlobal: (pts, gameKey, roundScore) => {
+          state.total += pts;
+          if (gameKey && roundScore > (state.best[gameKey] || 0)) state.best[gameKey] = roundScore;
+          save(); updateLobbyScores();
+        }
+      };
+    })();
+
+    function updateLobbyScores() {
+      const s = Store.get();
+      document.getElementById('global-score').textContent = s.total.toLocaleString();
+      document.getElementById('best-game24').textContent = s.best.game24.toLocaleString();
+      document.getElementById('best-wordguess').textContent = s.best.wordguess.toLocaleString();
+      document.getElementById('best-riddles').textContent = s.best.riddles.toLocaleString();
+      document.getElementById('best-military').textContent = s.best.military.toLocaleString();
+    }
+
+    function burstConfetti() {
+      if (typeof confetti === 'function') confetti({ particleCount: 55, spread: 65, origin: { y: 0.7 } });
+    }
+
+    function calcSpeedScore(timeLeft, totalTime, multiplier = 1) {
+      const ratio = Math.max(0, Math.min(1, timeLeft / Math.max(1, totalTime)));
+      const raw = 500 + Math.round(500 * ratio);
+      return Math.round(raw * multiplier);
+    }
+
+    // ==================== SYNCHRONIZED MULTIPLAYER ENGINE ====================
+    const Room = {
+      mode: 'solo', // 'solo' | 'host' | 'guest'
+      pin: '',
+      myId: '',
+      myName: '',
+      peer: null,
+      conns: {},
+      hostConn: null,
+      includeBots: false,
+      players: [], // ONLY actual players (Host is NOT in this list!)
+      bots: [
+        { id: 'b1', name: 'ผู้กองสมชาย (AI)', score: 0, isBot: true },
+        { id: 'b2', name: 'น้องมิ้นท์ (AI)', score: 0, isBot: true },
+        { id: 'b3', name: 'จ่าวิชัย (AI)', score: 0, isBot: true }
+      ],
+      isMulti() { return this.mode === 'host' || this.mode === 'guest'; },
+      getRoster() { return this.includeBots ? [...this.players, ...this.bots] : [...this.players]; },
+      cleanup() {
+        HostEngine.stopAll();
+        try { if (this.peer) this.peer.destroy(); } catch (_) {}
+        this.peer = null; this.conns = {}; this.hostConn = null; this.players = []; this.pin = '';
+      },
+      broadcast(msg) {
+        if (this.mode !== 'host') return;
+        Object.values(this.conns).forEach(c => { try { if (c.open) c.send(msg); } catch (_) {} });
+      },
+      sendToHost(msg) {
+        if (this.mode === 'guest' && this.hostConn && this.hostConn.open) {
+          try { this.hostConn.send(msg); } catch (_) {}
+        }
+      },
+      syncRoster() {
+        renderRoomLobby();
+        this.broadcast({ type: 'ROSTER', players: this.players, includeBots: this.includeBots });
+      }
+    };
+
+    const HostEngine = {
+      active: false,
+      game: '',
+      items: [],
+      roundIdx: 0,
+      totalRounds: 10,
+      timeLimit: 45,
+      timeLeft: 45,
+      timerId: null,
+      botTimers: [],
+      nextTimeoutId: null,
+      answeredMap: {}, // playerId -> { pts, status }
+      roundEnded: false,
+
+      stopAll() {
+        this.active = false;
+        if (this.timerId) { clearInterval(this.timerId); this.timerId = null; }
+        if (this.nextTimeoutId) { clearTimeout(this.nextTimeoutId); this.nextTimeoutId = null; }
+        this.botTimers.forEach(t => clearTimeout(t));
+        this.botTimers = [];
+      },
+
+      startMatch(gameType) {
+        const roster = Room.getRoster();
+        if (roster.length === 0) {
+          const err = document.getElementById('host-start-err');
+          err.textContent = 'ยังไม่มีผู้เล่นในห้อง! รอเพื่อนสแกน QR เข้ามา หรือติ๊ก "เพิ่ม AI คู่แข่ง" เพื่อทดสอบได้เลย';
+          err.classList.remove('hidden');
+          return;
+        }
+        document.getElementById('host-start-err').classList.add('hidden');
+        this.stopAll();
+
+        // Reset all player scores at match start
+        Room.getRoster().forEach(p => { p.score = 0; });
+        Room.syncRoster();
+
+        this.active = true;
+        this.game = gameType;
+        this.totalRounds = Number(document.getElementById('host-q-count').value || 10);
+        this.timeLimit = Number(document.getElementById('host-time-limit').value || 45);
+        this.roundIdx = 0;
+
+        // Pre-generate unique questions for the whole match
+        if (gameType === 'game24') {
+          this.items = Array.from({ length: this.totalRounds }, () => generateSolvable24());
+        } else if (gameType === 'wordguess') {
+          this.items = buildUniqueWordSet(this.totalRounds);
+        } else {
+          this.items = buildUniqueQuizSet(gameType, this.totalRounds);
+        }
+
+        showView('host-stage');
+        this.startRound();
+      },
+
+      startRound() {
+        if (!this.active) return;
+        this.roundEnded = false;
+        this.answeredMap = {};
+        this.timeLeft = this.timeLimit;
+        this.botTimers.forEach(t => clearTimeout(t));
+        this.botTimers = [];
+
+        const item = this.items[this.roundIdx];
+        const titles = { game24: '1. เกมส์ 24', wordguess: '2. เกมส์ทายคำศัพท์', riddles: '3. เกมส์ทายปัญหาเชาวน์', military: '4. เกมส์ถามคำถามเกี่ยวกับทหาร' };
+        document.getElementById('hs-game-title').textContent = titles[this.game];
+        document.getElementById('hs-progress').textContent = `ข้อ ${this.roundIdx + 1} / ${this.totalRounds}`;
+        document.getElementById('hs-solution-box').classList.add('hidden');
+
+        // Render Host Big-Screen Prompt
+        const promptEl = document.getElementById('hs-prompt-box');
+        const subEl = document.getElementById('hs-sub-box');
+        subEl.innerHTML = '';
+
+        let payload = {};
+        if (this.game === 'game24') {
+          promptEl.textContent = 'นำตัวเลข 4 ตัวนี้มาบวก ลบ คูณ หาร ให้ได้ 24 (หรือ ±1 ครึ่งคะแนน)';
+          item.nums.forEach(n => {
+            const box = document.createElement('div');
+            box.className = 'p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-center text-3xl font-extrabold text-emerald-300 tabular-nums';
+            box.textContent = n;
+            subEl.appendChild(box);
+          });
+          payload = { nums: item.nums };
+        } else if (this.game === 'wordguess') {
+          promptEl.textContent = `คำใบ้ (${item.catLabel}): ${item.hint}`;
+          const lenBox = document.createElement('div');
+          lenBox.className = 'col-span-full text-center text-lg font-bold tracking-widest text-amber-300';
+          lenBox.textContent = `${item.word.length} ตัวอักษร: ` + '_ '.repeat(item.word.length);
+          subEl.appendChild(lenBox);
+          payload = { wordObj: item };
+        } else {
+          promptEl.textContent = item.q;
+          const labels = ['ก', 'ข', 'ค', 'ง'];
+          item.options.forEach((o, i) => {
+            const box = document.createElement('div');
+            box.className = 'col-span-2 p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-sm text-slate-200';
+            box.textContent = `${labels[i]}. ${o}`;
+            subEl.appendChild(box);
+          });
+          payload = { qObj: item };
+        }
+
+        this.renderHostTimer();
+        this.renderHostPlayerStatuses();
+
+        Room.broadcast({
+          type: 'ROUND_START',
+          game: this.game,
+          roundIdx: this.roundIdx,
+          totalRounds: this.totalRounds,
+          timeLimit: this.timeLimit,
+          payload
+        });
+
+        // Schedule AI Bots if enabled
+        if (Room.includeBots) {
+          Room.bots.forEach(bot => {
+            const delayMs = (4 + Math.floor(Math.random() * Math.max(5, this.timeLimit - 8))) * 1000;
+            const tid = setTimeout(() => {
+              if (this.roundEnded || !this.active) return;
+              const rem = Math.max(1, this.timeLeft);
+              const r = Math.random();
+              let pts = 0, label = 'ตอบผิด';
+              if (this.game === 'game24') {
+                if (r < 0.55) { pts = calcSpeedScore(rem, this.timeLimit, 1); label = 'ได้ 24'; }
+                else if (r < 0.78) { pts = calcSpeedScore(rem, this.timeLimit, 0.5); label = 'ได้ ±1'; }
+              } else {
+                if (r < 0.68) { pts = calcSpeedScore(rem, this.timeLimit, 1); label = 'ตอบถูก'; }
+              }
+              this.recordAnswer(bot.id, pts, label);
+            }, delayMs);
+            this.botTimers.push(tid);
+          });
+        }
+
+        if (this.timerId) clearInterval(this.timerId);
+        this.timerId = setInterval(() => {
+          if (this.roundEnded) return;
+          this.timeLeft--;
+          this.renderHostTimer();
+          if (this.timeLeft <= 0) this.endRound();
+        }, 1000);
+      },
+
+      renderHostTimer() {
+        document.getElementById('hs-timer').textContent = `${this.timeLeft}s`;
+        const pct = Math.max(0, (this.timeLeft / Math.max(1, this.timeLimit)) * 100);
+        document.getElementById('hs-timer-bar').style.width = `${pct}%`;
+      },
+
+      renderHostPlayerStatuses() {
+        const roster = Room.getRoster();
+        const answeredCount = Object.keys(this.answeredMap).length;
+        document.getElementById('hs-answered-count').textContent = `${answeredCount} / ${roster.length} คน`;
+        const grid = document.getElementById('hs-players-status');
+        grid.innerHTML = '';
+        roster.forEach(p => {
+          const ans = this.answeredMap[p.id];
+          const card = document.createElement('div');
+          card.className = `px-3 py-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+            ans ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200' : 'bg-slate-900/80 border-slate-800 text-slate-400'
+          }`;
+          card.innerHTML = `<span class="font-medium truncate">${p.isBot ? '🤖 ' : ''}${p.name}</span>
+            <span class="shrink-0 font-bold">${ans ? '✓ ตอบแล้ว' : 'รอตอบ...'}</span>`;
+          grid.appendChild(card);
+        });
+      },
+
+      recordAnswer(playerId, pts, statusLabel) {
+        if (this.roundEnded || this.answeredMap[playerId]) return;
+        this.answeredMap[playerId] = { pts, status: statusLabel };
+        const target = Room.getRoster().find(p => p.id === playerId);
+        if (target && pts > 0) target.score += pts;
+
+        this.renderHostPlayerStatuses();
+        if (Object.keys(this.answeredMap).length >= Room.getRoster().length) {
+          this.endRound();
+        }
+      },
+
+      endRound() {
+        if (this.roundEnded) return;
+        this.roundEnded = true;
+        if (this.timerId) { clearInterval(this.timerId); this.timerId = null; }
+        this.botTimers.forEach(t => clearTimeout(t));
+        this.botTimers = [];
+
+        const item = this.items[this.roundIdx];
+        let solutionText = '';
+        if (this.game === 'game24') solutionText = `วิธีทำ: ${item.sol} = 24`;
+        else if (this.game === 'wordguess') solutionText = `คำตอบคือ: ${item.word} (${item.hint})`;
+        else solutionText = `คำตอบ: ${item.options[item.ans]} — ${item.exp}`;
+
+        document.getElementById('hs-solution-box').classList.remove('hidden');
+        document.getElementById('hs-solution-text').textContent = solutionText;
+
+        Room.broadcast({
+          type: 'ROUND_END',
+          game: this.game,
+          solutionText,
+          results: this.answeredMap
+        });
+
+        this.nextTimeoutId = setTimeout(() => {
+          if (!this.active) return;
+          if (this.roundIdx + 1 < this.totalRounds) {
+            this.roundIdx++;
+            this.startRound();
+          } else {
+            this.finishMatch();
+          }
+        }, 3500);
+      },
+
+      finishMatch() {
+        this.stopAll();
+        const sorted = [...Room.getRoster()].sort((a, b) => b.score - a.score);
+        Room.broadcast({ type: 'GAME_OVER', leaderboard: sorted });
+        showPodium(sorted);
+      }
+    };
+
+    function showPodium(sortedRoster) {
+      showView('podium');
+      const list = document.getElementById('podium-list');
+      list.innerHTML = '';
+      sortedRoster.forEach((p, idx) => {
+        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between px-4 py-3 rounded-2xl border ${
+          idx === 0 ? 'bg-amber-500/20 border-amber-400/50' : 'bg-slate-800/75 border-slate-700/70'
+        }`;
+        row.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="text-xl w-7 text-center">${medal}</span>
+            <span class="font-bold text-white truncate">${p.name}${p.id === Room.myId ? ' (คุณ)' : ''}</span>
+          </div>
+          <span class="text-lg font-extrabold text-amber-300 tabular-nums shrink-0">${p.score.toLocaleString()}</span>
+        `;
+        list.appendChild(row);
+      });
+      document.getElementById('podium-host-actions').classList.toggle('hidden', Room.mode !== 'host');
+      document.getElementById('podium-host-actions').classList.toggle('flex', Room.mode === 'host');
+      document.getElementById('podium-guest-wait').classList.toggle('hidden', Room.mode !== 'guest');
+      burstConfetti();
+      lucide.createIcons();
+    }
+
+    function createHostRoom() {
+      Room.cleanup();
+      Room.mode = 'host';
+      Room.pin = String(Math.floor(100000 + Math.random() * 900000));
+      Room.myId = 'host_' + Room.pin;
+      Room.myName = 'ผู้คุมเกม';
+      Room.players = []; // Host does NOT play!
+
+      showView('room-lobby');
+      renderRoomLobby();
+      generateRoomQR(Room.pin);
+
+      const statusEl = document.getElementById('room-conn-status');
+      statusEl.textContent = 'กำลังเปิดเซิร์ฟหลัก...';
+
+      try {
+        if (typeof Peer === 'undefined') throw new Error('offline');
+        const peer = new Peer('tmg-arena-' + Room.pin);
+        Room.peer = peer;
+        peer.on('open', () => {
+          statusEl.textContent = '✓ เซิร์ฟหลักพร้อมแล้ว! เพื่อนสแกน QR เข้าห้องได้เลย';
+          statusEl.className = 'text-xs px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300';
+        });
+        peer.on('connection', (conn) => {
+          conn.on('data', (data) => handleHostReceive(conn, data));
+          conn.on('close', () => {
+            Room.players = Room.players.filter(p => p.id !== conn.peer);
+            delete Room.conns[conn.peer];
+            Room.syncRoster();
+          });
+        });
+        peer.on('error', () => {
+          statusEl.textContent = 'โหมดออฟไลน์/พรีวิว (เปิด AI คู่แข่งเพื่อทดสอบได้)';
+          statusEl.className = 'text-xs px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300';
+        });
+      } catch (_) {
+        statusEl.textContent = 'โหมดออฟไลน์/พรีวิว (เปิด AI คู่แข่งเพื่อทดสอบได้)';
+      }
+    }
+
+    function handleHostReceive(conn, data) {
+      if (!data || !data.type) return;
+      if (data.type === 'JOIN') {
+        Room.conns[conn.peer] = conn;
+        if (!Room.players.some(p => p.id === conn.peer)) {
+          Room.players.push({ id: conn.peer, name: data.name, score: 0, isBot: false });
+        }
+        Room.syncRoster();
+      } else if (data.type === 'SUBMIT_ANSWER') {
+        if (!HostEngine.active || HostEngine.roundEnded) return;
+        const pts = data.multiplier > 0 ? calcSpeedScore(HostEngine.timeLeft, HostEngine.timeLimit, data.multiplier) : 0;
+        HostEngine.recordAnswer(conn.peer, pts, data.label || (pts > 0 ? 'ตอบถูก' : 'ตอบผิด'));
+      }
+    }
+
+    function joinGuestRoom(playerName, pin) {
+      Room.cleanup();
+      Room.mode = 'guest';
+      Room.pin = pin;
+      Room.myName = playerName;
+
+      const errEl = document.getElementById('join-error');
+      errEl.classList.add('hidden');
+      if (typeof Peer === 'undefined') {
+        errEl.textContent = 'ไม่สามารถเชื่อมต่อเครือข่าย Peer ได้ในขณะนี้';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const btn = document.getElementById('btn-join-room');
+      btn.disabled = true;
+      btn.textContent = 'กำลังเชื่อมต่อห้อง...';
+
+      const peer = new Peer();
+      Room.peer = peer;
+      peer.on('open', (id) => {
+        Room.myId = id;
+        const conn = peer.connect('tmg-arena-' + pin, { reliable: true });
+        Room.hostConn = conn;
+        conn.on('open', () => {
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="arrow-right-circle" class="w-4 h-4"></i> เข้าร่วมห้อง';
+          conn.send({ type: 'JOIN', name: playerName });
+          showView('room-lobby');
+          renderRoomLobby();
+          generateRoomQR(pin);
+          document.getElementById('room-conn-status').textContent = '✓ เชื่อมต่อเซิร์ฟหลักแล้ว';
+          document.getElementById('room-conn-status').className = 'text-xs px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300';
+          lucide.createIcons();
+        });
+        conn.on('data', (data) => handleGuestReceive(data));
+        conn.on('error', () => {
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="arrow-right-circle" class="w-4 h-4"></i> เข้าร่วมห้อง';
+          errEl.textContent = 'ไม่พบห้อง PIN นี้ หรือหัวหน้าห้องปิดห้องไปแล้ว';
+          errEl.classList.remove('hidden');
+          lucide.createIcons();
+        });
+      });
+      peer.on('error', () => {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="arrow-right-circle" class="w-4 h-4"></i> เข้าร่วมห้อง';
+        errEl.textContent = 'ไม่พบห้อง PIN นี้ กรุณาตรวจสอบรหัสห้องอีกครั้ง';
+        errEl.classList.remove('hidden');
+        lucide.createIcons();
+      });
+    }
+
+    let guestTimerId = null;
+    function stopGuestTimer() { if (guestTimerId) { clearInterval(guestTimerId); guestTimerId = null; } }
+    function startGuestTimer(limitSec, elId) {
+      stopGuestTimer();
+      let left = limitSec;
+      const el = document.getElementById(elId);
+      if (el) el.textContent = `${left}s`;
+      guestTimerId = setInterval(() => {
+        left = Math.max(0, left - 1);
+        if (el) el.textContent = `${left}s`;
+        if (left <= 0) stopGuestTimer();
+      }, 1000);
+    }
+
+    function handleGuestReceive(data) {
+      if (!data || !data.type) return;
+      if (data.type === 'ROSTER') {
+        Room.players = data.players;
+        Room.includeBots = data.includeBots;
+        if (activeView === 'room-lobby') renderRoomLobby();
+      } else if (data.type === 'ROUND_START') {
+        if (data.game === 'game24') {
+          showView('game24');
+          g24State.initialNums = data.payload.nums;
+          g24State.solvedCurrent = false;
+          g24State.timeLimit = data.timeLimit;
+          document.getElementById('g24-round-badge').classList.remove('hidden');
+          document.getElementById('g24-round-badge').textContent = `ข้อ ${data.roundIdx + 1} / ${data.totalRounds}`;
+          document.getElementById('g24-next').classList.add('hidden');
+          reset24Cards();
+          startGuestTimer(data.timeLimit, 'g24-timer');
+        } else if (data.game === 'wordguess') {
+          showView('wordguess');
+          wgState.current = data.payload.wordObj;
+          wgState.guessed = new Set(); wgState.lives = 6; wgState.finished = false; wgState.hintUsed = false;
+          document.getElementById('wg-category').classList.add('hidden');
+          document.getElementById('wg-solo-controls').classList.add('hidden');
+          document.getElementById('wg-feedback').classList.add('hidden');
+          renderWordGuess();
+          startGuestTimer(data.timeLimit, 'wg-timer');
+        } else {
+          showView('quiz');
+          quizState.type = data.game;
+          quizState.questions = [data.payload.qObj];
+          quizState.index = 0;
+          quizState.answered = false;
+          setupQuizHeader(data.game, data.roundIdx, data.totalRounds, data.timeLimit);
+          renderQuizQuestion(data.roundIdx, data.totalRounds);
+          startGuestTimer(data.timeLimit, 'quiz-timer-badge');
+        }
+      } else if (data.type === 'ROUND_END') {
+        stopGuestTimer();
+        const myRes = data.results && data.results[Room.myId];
+        const pts = myRes ? myRes.pts : 0;
+        if (data.game === 'game24') {
+          g24State.solvedCurrent = true;
+          g24State.score += pts;
+          document.getElementById('g24-score').textContent = g24State.score;
+          document.getElementById('g24-near-wrap').classList.add('hidden');
+          setG24Status(`${pts > 0 ? `+${pts} คะแนน • ` : 'หมดเวลา! '}${data.solutionText}`, pts > 0 ? 'success' : 'error');
+        } else if (data.game === 'wordguess') {
+          wgState.finished = true;
+          wgState.score += pts;
+          renderWordGuess();
+          showWgFeedback(`${pts > 0 ? `+${pts} คะแนน • ` : ''}${data.solutionText}`, pts > 0);
+        } else {
+          quizState.answered = true;
+          quizState.score += pts;
+          document.getElementById('quiz-score').textContent = quizState.score;
+          const expBox = document.getElementById('quiz-explanation'), expTitle = document.getElementById('quiz-exp-title');
+          expBox.classList.remove('hidden');
+          expBox.className = `rounded-xl p-4 text-sm leading-relaxed border ${pts > 0 ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-rose-500/10 border-rose-500/30'}`;
+          expTitle.className = `font-bold mb-1 ${pts > 0 ? 'text-emerald-300' : 'text-rose-300'}`;
+          expTitle.textContent = pts > 0 ? `✓ ได้รับ +${pts} คะแนน` : '✕ หมดเวลา / ไม่ได้คะแนน';
+          document.getElementById('quiz-exp-body').textContent = data.solutionText;
+        }
+      } else if (data.type === 'GAME_OVER') {
+        stopGuestTimer();
+        showPodium(data.leaderboard);
+      } else if (data.type === 'BACK_TO_ROOM') {
+        stopGuestTimer();
+        showView('room-lobby');
+        renderRoomLobby();
+      }
+    }
+
+    function generateRoomQR(pin) {
+      const container = document.getElementById('qr-container');
+      container.innerHTML = '';
+      let qrPayload = `#join=${pin}`;
+      try {
+        if (window.location && /^https?:/.test(window.location.protocol)) {
+          qrPayload = `${window.location.origin}${window.location.pathname}#join=${pin}`;
+        }
+      } catch (_) {}
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(container, { text: qrPayload, width: 172, height: 172, colorDark: '#0f172a', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+      } else {
+        container.innerHTML = `<div class="w-40 h-40 flex items-center justify-center text-slate-900 font-bold text-xl">PIN: ${pin}</div>`;
+      }
+    }
+
+    function renderRoomLobby() {
+      document.getElementById('room-pin-big').textContent = Room.pin.slice(0, 3) + ' ' + Room.pin.slice(3);
+      const roster = Room.getRoster();
+      document.getElementById('room-player-count').textContent = roster.length;
+      const grid = document.getElementById('room-players-grid');
+      grid.innerHTML = '';
+      if (roster.length === 0) {
+        grid.innerHTML = '<div class="col-span-2 text-center py-6 text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">ยังไม่มีผู้เล่นเข้ามา (สแกน QR หรือเพิ่ม AI คู่แข่ง)</div>';
+      } else {
+        roster.forEach(p => {
+          const card = document.createElement('div');
+          card.className = 'flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-sm';
+          card.innerHTML = `<div class="flex items-center gap-2 min-w-0">
+              <span class="text-base">${p.isBot ? '🤖' : '🎮'}</span>
+              <span class="font-medium text-white truncate">${p.name}</span>
+            </div>
+            <span class="text-xs font-bold text-amber-300 tabular-nums">${p.score}</span>`;
+          grid.appendChild(card);
+        });
+      }
+      const isHost = Room.mode === 'host';
+      document.getElementById('host-start-controls').classList.toggle('hidden', !isHost);
+      document.getElementById('host-bots-wrap').classList.toggle('hidden', !isHost);
+      document.getElementById('guest-wait-msg').classList.toggle('hidden', isHost);
+      document.getElementById('room-bots-toggle').checked = Room.includeBots;
+      lucide.createIcons();
+    }
+
+    // ==================== NAVIGATION ====================
+    let activeView = 'welcome';
+    function showView(name) {
+      activeView = name;
+      ['welcome', 'multi-choice', 'room-lobby', 'host-stage', 'podium', 'lobby', 'game24', 'wordguess', 'quiz'].forEach(v => {
+        document.getElementById('view-' + v).classList.toggle('hidden', v !== name);
+      });
+      const backBtn = document.getElementById('btn-back'), backLabel = document.getElementById('btn-back-label');
+      const roomPill = document.getElementById('nav-room-pill'), scorePill = document.getElementById('nav-score-pill');
+      const sub = document.getElementById('nav-subtitle');
+
+      if (name === 'welcome') {
+        backBtn.classList.add('hidden'); backBtn.classList.remove('flex');
+        roomPill.classList.add('hidden'); roomPill.classList.remove('flex');
+        scorePill.classList.remove('hidden');
+        sub.textContent = 'เลือกโหมดการเล่น';
+        stopG24SoloTimer(); stopGuestTimer();
+      } else {
+        backBtn.classList.remove('hidden'); backBtn.classList.add('flex');
+        if (Room.isMulti()) {
+          roomPill.classList.remove('hidden'); roomPill.classList.add('flex');
+          document.getElementById('nav-room-text').textContent = `PIN: ${Room.pin}`;
+          scorePill.classList.toggle('hidden', Room.mode === 'host');
+          sub.textContent = Room.mode === 'host' ? 'ผู้คุมเกม (จอหลัก)' : `ผู้เล่น: ${Room.myName}`;
+          backLabel.textContent = name === 'room-lobby' ? 'ออกห้อง' : 'กลับห้องรอ';
+        } else {
+          roomPill.classList.add('hidden'); roomPill.classList.remove('flex');
+          scorePill.classList.remove('hidden');
+          sub.textContent = 'โหมดเล่นคนเดียว';
+          backLabel.textContent = name === 'lobby' ? 'หน้าแรก' : 'เลือกเกมส์';
+        }
+      }
+      if (name !== 'game24') stopG24SoloTimer();
+      lucide.createIcons();
+    }
+
+    document.getElementById('btn-home').addEventListener('click', () => {
+      Sound.click(); Room.cleanup(); Room.mode = 'solo'; showView('welcome');
+    });
+    document.getElementById('btn-back').addEventListener('click', () => {
+      Sound.click();
+      if (activeView === 'multi-choice' || activeView === 'lobby') { Room.mode = 'solo'; showView('welcome'); }
+      else if (activeView === 'room-lobby') { Room.cleanup(); Room.mode = 'solo'; showView('multi-choice'); }
+      else {
+        if (Room.mode === 'host') { HostEngine.stopAll(); Room.broadcast({ type: 'BACK_TO_ROOM' }); }
+        showView(Room.isMulti() ? 'room-lobby' : 'lobby');
+      }
+    });
+    document.getElementById('podium-back-room').addEventListener('click', () => {
+      Sound.click();
+      if (Room.mode === 'host') { Room.broadcast({ type: 'BACK_TO_ROOM' }); showView('room-lobby'); renderRoomLobby(); }
+    });
+    document.getElementById('btn-sound').addEventListener('click', () => {
+      const m = Sound.toggle();
+      document.getElementById('icon-sound').setAttribute('data-lucide', m ? 'volume-x' : 'volume-2');
+      lucide.createIcons();
+    });
+    document.getElementById('choose-solo').addEventListener('click', () => { Sound.click(); Room.cleanup(); Room.mode = 'solo'; showView('lobby'); });
+    document.getElementById('choose-multi').addEventListener('click', () => { Sound.click(); showView('multi-choice'); });
+    document.getElementById('btn-create-room').addEventListener('click', () => { Sound.click(); createHostRoom(); });
+
+    document.getElementById('btn-join-room').addEventListener('click', () => {
+      const name = document.getElementById('join-name-input').value.trim();
+      const pin = document.getElementById('join-pin-input').value.trim().replace(/\s+/g, '');
+      const err = document.getElementById('join-error');
+      if (!name) { err.textContent = 'กรุณาตั้งชื่อเล่นของคุณก่อนเข้าห้อง'; err.classList.remove('hidden'); return; }
+      if (!/^\d{6}$/.test(pin)) { err.textContent = 'กรุณากรอกรหัสห้อง 6 หลักให้ถูกต้อง'; err.classList.remove('hidden'); return; }
+      Sound.click(); joinGuestRoom(name, pin);
+    });
+
+    document.getElementById('room-bots-toggle').addEventListener('change', (e) => {
+      Room.includeBots = e.target.checked;
+      document.getElementById('host-start-err').classList.add('hidden');
+      Room.syncRoster();
+    });
+
+    document.querySelectorAll('[data-host-start]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (Room.mode !== 'host') return;
+        Sound.click();
+        HostEngine.startMatch(btn.getAttribute('data-host-start'));
+      });
+    });
+
+    document.querySelectorAll('[data-launch]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        Sound.click();
+        const game = btn.getAttribute('data-launch');
+        if (game === 'game24') { showView('game24'); initGame24Solo(); }
+        else if (game === 'wordguess') { showView('wordguess'); initWordGuessSolo(); }
+        else { showView('quiz'); initQuizSolo(game); }
+      });
+    });
+
+    // ==================== GAME 1: GAME 24 (SOLO & GUEST) ====================
+    let g24State = {
+      initialNums: [], cards: [], history: [], selectedCardId: null, selectedOp: null,
+      score: 0, streak: 0, solvedCurrent: false, solutionStr: '',
+      timeLimit: 45, timeLeft: 45, timerId: null, usedKeys: new Set()
+    };
+
+    function solve24(nums) {
+      const items = nums.map(n => ({ val: n, expr: String(n) }));
+      function search(list) {
+        if (list.length === 1) return Math.abs(list[0].val - 24) < 1e-6 ? list[0].expr : null;
+        for (let i = 0; i < list.length; i++) {
+          for (let j = i + 1; j < list.length; j++) {
+            const a = list[i], b = list[j];
+            const rest = list.filter((_, idx) => idx !== i && idx !== j);
+            const ops = [
+              { val: a.val + b.val, expr: `(${a.expr} + ${b.expr})` },
+              { val: a.val - b.val, expr: `(${a.expr} - ${b.expr})` },
+              { val: b.val - a.val, expr: `(${b.expr} - ${a.expr})` },
+              { val: a.val * b.val, expr: `(${a.expr} × ${b.expr})` }
+            ];
+            if (Math.abs(b.val) > 1e-9) ops.push({ val: a.val / b.val, expr: `(${a.expr} ÷ ${b.expr})` });
+            if (Math.abs(a.val) > 1e-9) ops.push({ val: b.val / a.val, expr: `(${b.expr} ÷ ${a.expr})` });
+            for (const op of ops) { const r = search([...rest, op]); if (r) return r; }
+          }
+        }
+        return null;
+      }
+      const sol = search(items);
+      return sol ? sol.replace(/^\((.*)\)$/, '$1') : null;
+    }
+
+    function generateSolvable24() {
+      for (let attempt = 0; attempt < 400; attempt++) {
+        const nums = Array.from({ length: 4 }, () => Math.floor(Math.random() * 9) + 1);
+        const key = [...nums].sort((a, b) => a - b).join(',');
+        if (g24State.usedKeys.has(key)) continue;
+        const sol = solve24(nums);
+        if (sol) {
+          g24State.usedKeys.add(key);
+          if (g24State.usedKeys.size > 1000) g24State.usedKeys.clear();
+          return { nums, sol };
+        }
+      }
+      return { nums: [3, 3, 8, 8], sol: '8 ÷ (3 - 8 ÷ 3)' };
+    }
+
+    function formatNum(v) { return Number.isInteger(v) ? String(v) : Number(v.toFixed(2)).toString(); }
+    function stopG24SoloTimer() { if (g24State.timerId) { clearInterval(g24State.timerId); g24State.timerId = null; } }
+
+    function setG24Status(msg, type = 'info') {
+      const el = document.getElementById('g24-status');
+      el.textContent = msg;
+      el.className = 'min-h-[3rem] flex items-center justify-center text-center text-sm px-4 py-2 rounded-xl border ';
+      if (type === 'success') el.className += 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 font-semibold';
+      else if (type === 'half') el.className += 'bg-amber-500/15 border-amber-500/40 text-amber-300 font-semibold';
+      else if (type === 'error') el.className += 'bg-rose-500/15 border-rose-500/40 text-rose-300';
+      else el.className += 'bg-slate-900/70 border-slate-800 text-slate-300';
+    }
+
+    function startG24SoloTimer() {
+      stopG24SoloTimer();
+      g24State.timeLeft = 45;
+      document.getElementById('g24-timer').textContent = '45s';
+      g24State.timerId = setInterval(() => {
+        if (g24State.solvedCurrent) return;
+        g24State.timeLeft--;
+        document.getElementById('g24-timer').textContent = `${g24State.timeLeft}s`;
+        if (g24State.timeLeft <= 0) {
+          stopG24SoloTimer();
+          g24State.streak = 0; g24State.solvedCurrent = true;
+          Sound.bad();
+          document.getElementById('g24-streak').textContent = '0';
+          setG24Status(`หมดเวลา! วิธีทำ: ${g24State.solutionStr} = 24`, 'error');
+        }
+      }, 1000);
+    }
+
+    function loadNew24Solo() {
+      const { nums, sol } = generateSolvable24();
+      g24State.initialNums = nums; g24State.solutionStr = sol; g24State.solvedCurrent = false;
+      document.getElementById('g24-round-badge').classList.add('hidden');
+      document.getElementById('g24-next').classList.remove('hidden');
+      reset24Cards();
+      startG24SoloTimer();
+    }
+
+    function reset24Cards() {
+      g24State.cards = g24State.initialNums.map((n, i) => ({ id: 'c' + i, val: n, label: String(n) }));
+      g24State.history = []; g24State.selectedCardId = null; g24State.selectedOp = null;
+      document.getElementById('g24-near-wrap').classList.add('hidden');
+      document.getElementById('g24-near-wrap').classList.remove('flex');
+      setG24Status('แตะตัวเลขแรก → เลือกเครื่องหมาย → แตะตัวเลขที่สอง');
+      renderG24();
+    }
+
+    function renderG24() {
+      const wrap = document.getElementById('g24-cards');
+      wrap.innerHTML = '';
+      g24State.cards.forEach(c => {
+        const isSel = g24State.selectedCardId === c.id;
+        const btn = document.createElement('button');
+        btn.className = `num-tile h-24 sm:h-28 rounded-2xl border-2 flex flex-col items-center justify-center p-2 transition-all ${
+          isSel ? 'bg-emerald-500/20 border-emerald-400 shadow-lg shadow-emerald-500/20 scale-105' : 'bg-slate-800/90 border-slate-700 hover:border-slate-500'
+        }`;
+        btn.innerHTML = `<span class="text-3xl sm:text-4xl font-extrabold text-white tabular-nums">${formatNum(c.val)}</span>
+          ${c.label !== String(c.val) ? `<span class="text-[11px] text-slate-400 truncate max-w-full mt-1">${c.label}</span>` : ''}`;
+        btn.addEventListener('click', () => handleG24CardClick(c.id));
+        wrap.appendChild(btn);
+      });
+
+      document.querySelectorAll('.g24-op').forEach(opBtn => {
+        const active = g24State.selectedOp === opBtn.getAttribute('data-op');
+        opBtn.className = `g24-op w-14 h-12 rounded-xl border text-xl font-bold transition-all ${
+          active ? 'bg-emerald-500 border-emerald-400 text-slate-950 shadow-md shadow-emerald-500/30' : 'bg-slate-800 border-slate-700 hover:border-emerald-400 text-white'
+        }`;
+      });
+      document.getElementById('g24-score').textContent = g24State.score;
+      document.getElementById('g24-streak').textContent = g24State.streak;
+    }
+
+    function submitG24Result(multiplier, finalVal) {
+      g24State.solvedCurrent = true;
+      document.getElementById('g24-near-wrap').classList.add('hidden');
+      document.getElementById('g24-near-wrap').classList.remove('flex');
+
+      if (Room.mode === 'guest') {
+        Room.sendToHost({ type: 'SUBMIT_ANSWER', multiplier, label: multiplier === 1 ? 'ได้ 24' : 'ได้ ±1' });
+        if (multiplier === 1) { Sound.good(); setG24Status('✓ ส่งคำตอบ 24 แล้ว! รอเพื่อนคนอื่นหรือหมดเวลา...', 'success'); }
+        else { Sound.half(); setG24Status(`✓ ส่งคำตอบ ${formatNum(finalVal)} (±1 ครึ่งคะแนน) แล้ว! รอหมดรอบ...`, 'half'); }
+        renderG24();
+        return;
+      }
+
+      stopG24SoloTimer();
+      const pts = calcSpeedScore(g24State.timeLeft, 45, multiplier);
+      g24State.score += pts;
+      Store.addGlobal(pts, 'game24', g24State.score);
+      if (multiplier === 1) {
+        g24State.streak++; Sound.good(); burstConfetti();
+        setG24Status(`เก่งมาก! ได้ 24 เป๊ะ (+${pts} คะแนนตามความเร็ว)`, 'success');
+      } else {
+        Sound.half();
+        setG24Status(`ใกล้เคียง (${formatNum(finalVal)})! รับครึ่งคะแนน (+${pts} คะแนน)`, 'half');
+      }
+      renderG24();
+    }
+
+    function handleG24CardClick(id) {
+      if (g24State.solvedCurrent) return;
+      Sound.click();
+      if (!g24State.selectedCardId) { g24State.selectedCardId = id; renderG24(); return; }
+      if (g24State.selectedCardId === id) { g24State.selectedCardId = null; g24State.selectedOp = null; renderG24(); return; }
+      if (!g24State.selectedOp) { g24State.selectedCardId = id; renderG24(); return; }
+
+      const a = g24State.cards.find(c => c.id === g24State.selectedCardId);
+      const b = g24State.cards.find(c => c.id === id);
+      const op = g24State.selectedOp;
+      if (op === '/' && Math.abs(b.val) < 1e-9) { Sound.bad(); setG24Status('ไม่สามารถหารด้วย 0 ได้', 'error'); return; }
+      let resVal = 0, opSym = op;
+      if (op === '+') resVal = a.val + b.val;
+      else if (op === '-') resVal = a.val - b.val;
+      else if (op === '*') { resVal = a.val * b.val; opSym = '×'; }
+      else if (op === '/') { resVal = a.val / b.val; opSym = '÷'; }
+
+      g24State.history.push(JSON.parse(JSON.stringify(g24State.cards)));
+      const newCard = { id: 'c_' + Date.now() + Math.random(), val: resVal, label: `(${formatNum(a.val)} ${opSym} ${formatNum(b.val)})` };
+      g24State.cards = g24State.cards.filter(c => c.id !== a.id && c.id !== b.id);
+      g24State.cards.push(newCard);
+      g24State.selectedCardId = newCard.id;
+      g24State.selectedOp = null;
+
+      if (g24State.cards.length === 1) {
+        g24State.selectedCardId = null;
+        if (Math.abs(resVal - 24) < 1e-6) { submitG24Result(1, 24); return; }
+        else if (Math.abs(resVal - 23) < 1e-6 || Math.abs(resVal - 25) < 1e-6) {
+          Sound.half();
+          setG24Status(`ได้ ${formatNum(resVal)} (±1) กดส่งครึ่งคะแนน หรือ "ย้อนกลับ" เพื่อหา 24 เต็ม`, 'half');
+          const nearWrap = document.getElementById('g24-near-wrap');
+          nearWrap.classList.remove('hidden'); nearWrap.classList.add('flex');
+          nearWrap.setAttribute('data-val', String(resVal));
+        } else {
+          Sound.bad();
+          setG24Status(`ได้ ${formatNum(resVal)} ยังไม่ใช่ 24 กด "ย้อนกลับ" หรือ "รีเซ็ตเลข" เพื่อลองใหม่`, 'error');
+        }
+      } else {
+        setG24Status(`คำนวณ: ${newCard.label} = ${formatNum(resVal)}`);
+      }
+      renderG24();
+    }
+
+    document.getElementById('g24-claim-half').addEventListener('click', () => {
+      if (!g24State.solvedCurrent) submitG24Result(0.5, Number(document.getElementById('g24-near-wrap').getAttribute('data-val') || 23));
+    });
+    document.querySelectorAll('.g24-op').forEach(btn => {
+      btn.addEventListener('click', () => { if (!g24State.solvedCurrent) { Sound.click(); g24State.selectedOp = btn.getAttribute('data-op'); renderG24(); } });
+    });
+    document.getElementById('g24-undo').addEventListener('click', () => {
+      if (g24State.solvedCurrent || g24State.history.length === 0) return;
+      Sound.click(); g24State.cards = g24State.history.pop(); g24State.selectedCardId = null; g24State.selectedOp = null;
+      document.getElementById('g24-near-wrap').classList.add('hidden');
+      setG24Status('ย้อนกลับ 1 ขั้นตอนแล้ว'); renderG24();
+    });
+    document.getElementById('g24-reset').addEventListener('click', () => { if (!g24State.solvedCurrent) { Sound.click(); reset24Cards(); } });
+    document.getElementById('g24-next').addEventListener('click', () => { Sound.click(); if (!g24State.solvedCurrent) g24State.streak = 0; loadNew24Solo(); });
+    function initGame24Solo() { g24State.score = 0; g24State.streak = 0; loadNew24Solo(); }
+
+    // ==================== GAME 2: WORD GUESS ====================
+    const WORDS_DB = [
+      { word: 'ELEPHANT', hint: 'ช้าง สัตว์บกขนาดใหญ่ที่มีงวง', cat: 'animals', catLabel: 'สัตว์' },
+      { word: 'PENGUIN', hint: 'นกเพนกวิน ที่อาศัยในเขตหนาวและว่ายน้ำเก่ง', cat: 'animals', catLabel: 'สัตว์' },
+      { word: 'DOLPHIN', hint: 'โลมา สัตว์เลี้ยงลูกด้วยนมในทะเลที่ฉลาดมาก', cat: 'animals', catLabel: 'สัตว์' },
+      { word: 'GIRAFFE', hint: 'ยีราฟ สัตว์คอยาวที่สุดในโลก', cat: 'animals', catLabel: 'สัตว์' },
+      { word: 'KANGAROO', hint: 'จิงโจ้ สัตว์มีกระเป๋าหน้าท้องจากออสเตรเลีย', cat: 'animals', catLabel: 'สัตว์' },
+      { word: 'CHAMELEON', hint: 'กิ้งก่าคาเมเลียน ที่เปลี่ยนสีพรางตัวได้', cat: 'animals', catLabel: 'สัตว์' },
+      { word: 'CHEETAH', hint: 'เสือชีตาห์ สัตว์บกที่วิ่งเร็วที่สุดในโลก', cat: 'animals', catLabel: 'สัตว์' },
+      { word: 'OCTOPUS', hint: 'ปลาหมึกยักษ์ มีหนวด 8 เส้น', cat: 'animals', catLabel: 'สัตว์' },
+      { word: 'CROISSANT', hint: 'ขนมปังรูปพระจันทร์เสี้ยวกรอบนอกนุ่มใน', cat: 'food', catLabel: 'อาหาร' },
+      { word: 'PINEAPPLE', hint: 'สับปะรด ผลไม้รสเปรี้ยวอมหวานมีตาเยอะ', cat: 'food', catLabel: 'อาหาร' },
+      { word: 'SPAGHETTI', hint: 'เส้นพาสต้ายาวๆ อาหารยอดนิยมจากอิตาลี', cat: 'food', catLabel: 'อาหาร' },
+      { word: 'AVOCADO', hint: 'อะโวคาโด ผลไม้เนื้อเนียนไขมันดีสูง', cat: 'food', catLabel: 'อาหาร' },
+      { word: 'CINNAMON', hint: 'อบเชย เครื่องเทศกลิ่นหอมเฉพาะตัว', cat: 'food', catLabel: 'อาหาร' },
+      { word: 'WATERMELON', hint: 'แตงโม ผลไม้ลูกใหญ่เนื้อสีแดงฉ่ำน้ำ', cat: 'food', catLabel: 'อาหาร' },
+      { word: 'ALGORITHM', hint: 'ขั้นตอนวิธีในการแก้ปัญหาของคอมพิวเตอร์', cat: 'tech', catLabel: 'เทคโนโลยี' },
+      { word: 'DATABASE', hint: 'ฐานข้อมูลสำหรับจัดเก็บและค้นหาข้อมูล', cat: 'tech', catLabel: 'เทคโนโลยี' },
+      { word: 'FIREWALL', hint: 'ระบบป้องกันเครือข่ายจากการบุกรุก', cat: 'tech', catLabel: 'เทคโนโลยี' },
+      { word: 'SATELLITE', hint: 'ดาวเทียมที่โคจรรอบโลกเพื่อสื่อสารหรือสำรวจ', cat: 'tech', catLabel: 'เทคโนโลยี' },
+      { word: 'KEYBOARD', hint: 'แป้นพิมพ์สำหรับป้อนข้อมูลเข้าคอมพิวเตอร์', cat: 'tech', catLabel: 'เทคโนโลยี' },
+      { word: 'QUANTUM', hint: 'เทคโนโลยีคอมพิวเตอร์ยุคใหม่ที่ใช้คิวบิต', cat: 'tech', catLabel: 'เทคโนโลยี' },
+      { word: 'COMMANDER', hint: 'ผู้บัญชาการ หรือผู้นำหน่วยรบ', cat: 'military', catLabel: 'การทหาร' },
+      { word: 'BATTALION', hint: 'กองพัน หน่วยทหารที่ประกอบด้วยหลายกองร้อย', cat: 'military', catLabel: 'การทหาร' },
+      { word: 'RADAR', hint: 'ระบบตรวจจับเป้าหมายด้วยคลื่นวิทยุ', cat: 'military', catLabel: 'การทหาร' },
+      { word: 'SUBMARINE', hint: 'เรือดำน้ำ ยานรบที่ปฏิบัติการใต้ผิวน้ำ', cat: 'military', catLabel: 'การทหาร' },
+      { word: 'CAMOUFLAGE', hint: 'การพรางตัวให้กลมกลืนกับสภาพแวดล้อม', cat: 'military', catLabel: 'การทหาร' },
+      { word: 'STRATEGY', hint: 'ยุทธศาสตร์ การวางแผนระยะยาวเพื่อชัยชนะ', cat: 'military', catLabel: 'การทหาร' },
+      { word: 'PARACHUTE', hint: 'ร่มชูชีพ อุปกรณ์สำหรับกระโดดลงจากที่สูง', cat: 'military', catLabel: 'การทหาร' },
+      { word: 'GRAVITY', hint: 'แรงโน้มถ่วงของโลกที่ดึงดูดวัตถุลงสู่พื้น', cat: 'nature', catLabel: 'ธรรมชาติ & วิทย์' },
+      { word: 'ECOSYSTEM', hint: 'ระบบนิเวศ ความสัมพันธ์ระหว่างสิ่งมีชีวิตกับสิ่งแวดล้อม', cat: 'nature', catLabel: 'ธรรมชาติ & วิทย์' },
+      { word: 'GLACIER', hint: 'ธารน้ำแข็งขนาดมหึมาที่เคลื่อนตัวช้าๆ', cat: 'nature', catLabel: 'ธรรมชาติ & วิทย์' },
+      { word: 'ADVENTURE', hint: 'การผจญภัย เรื่องราวตื่นเต้นท้าทาย', cat: 'general', catLabel: 'ทั่วไป' },
+      { word: 'HORIZON', hint: 'เส้นขอบฟ้า ที่มองเห็นฟ้าจรดดินหรือน้ำ', cat: 'general', catLabel: 'ทั่วไป' },
+      { word: 'TELESCOPE', hint: 'กล้องโทรทรรศน์สำหรับส่องดูดวงดาว', cat: 'general', catLabel: 'ทั่วไป' },
+      { word: 'UMBRELLA', hint: 'ร่ม ใช้กางกันแดดและกันฝน', cat: 'general', catLabel: 'ทั่วไป' },
+      { word: 'VOLCANO', hint: 'ภูเขาไฟ ที่สามารถปะทุลาวาออกมาได้', cat: 'general', catLabel: 'ทั่วไป' }
+    ];
+
+    function buildUniqueWordSet(count) {
+      const pool = shuffle(WORDS_DB);
+      const res = [];
+      for (let i = 0; i < count; i++) res.push(pool[i % pool.length]);
+      return res;
+    }
+
+    let wgState = { current: null, guessed: new Set(), usedWords: new Set(), lives: 6, score: 0, finished: false, hintUsed: false };
+
+    function pickWordSolo() {
+      const cat = document.getElementById('wg-category').value;
+      const pool = cat === 'all' ? WORDS_DB : WORDS_DB.filter(w => w.cat === cat);
+      let unused = pool.filter(w => !wgState.usedWords.has(w.word));
+      if (unused.length === 0) { pool.forEach(w => wgState.usedWords.delete(w.word)); unused = pool; }
+      const next = unused[Math.floor(Math.random() * unused.length)];
+      wgState.usedWords.add(next.word);
+      wgState.current = next; wgState.guessed = new Set(); wgState.lives = 6; wgState.finished = false; wgState.hintUsed = false;
+      document.getElementById('wg-feedback').classList.add('hidden');
+      renderWordGuess();
+    }
+
+    function renderWordGuess() {
+      const w = wgState.current;
+      document.getElementById('wg-cat-badge').textContent = w.catLabel;
+      document.getElementById('wg-hint-th').textContent = w.hint;
+      document.getElementById('wg-score').textContent = wgState.score;
+      if (Room.mode === 'solo') document.getElementById('wg-timer').textContent = '∞';
+      document.getElementById('wg-hearts').textContent = '❤️'.repeat(wgState.lives) + '🖤'.repeat(6 - wgState.lives);
+
+      const slots = document.getElementById('wg-slots');
+      slots.innerHTML = '';
+      for (const ch of w.word) {
+        const revealed = wgState.guessed.has(ch) || wgState.finished;
+        const box = document.createElement('div');
+        box.className = `w-9 h-11 sm:w-11 sm:h-13 rounded-xl border-2 flex items-center justify-center text-lg sm:text-xl font-bold transition-all ${
+          wgState.guessed.has(ch) ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+            : wgState.finished ? 'bg-rose-500/20 border-rose-400 text-rose-300' : 'bg-slate-800/90 border-slate-700 text-transparent'
+        }`;
+        box.textContent = revealed ? ch : '_';
+        slots.appendChild(box);
+      }
+
+      const kb = document.getElementById('wg-keyboard');
+      kb.innerHTML = '';
+      for (let code = 65; code <= 90; code++) {
+        const letter = String.fromCharCode(code);
+        const used = wgState.guessed.has(letter), inWord = w.word.includes(letter);
+        const btn = document.createElement('button');
+        btn.disabled = used || wgState.finished;
+        btn.textContent = letter;
+        btn.className = `h-10 sm:h-11 rounded-lg font-bold text-sm transition-all ${
+          !used ? 'bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white active:scale-95'
+            : inWord ? 'bg-emerald-500/25 border border-emerald-500/50 text-emerald-300 cursor-default'
+              : 'bg-slate-900/60 border border-slate-800 text-slate-600 cursor-default'
+        }`;
+        btn.addEventListener('click', () => handleGuessLetter(letter));
+        kb.appendChild(btn);
+      }
+    }
+
+    function handleGuessLetter(letter) {
+      if (wgState.finished || wgState.guessed.has(letter)) return;
+      wgState.guessed.add(letter);
+      const w = wgState.current.word;
+      if (w.includes(letter)) {
+        Sound.click();
+        if ([...w].every(ch => wgState.guessed.has(ch))) {
+          wgState.finished = true;
+          if (Room.mode === 'guest') {
+            Room.sendToHost({ type: 'SUBMIT_ANSWER', multiplier: 1, label: 'ทายถูก' });
+            Sound.good();
+            showWgFeedback(`✓ ทายคำว่า "${w}" สำเร็จ! รอเพื่อนคนอื่นหรือหมดเวลา...`, true);
+          } else {
+            const pts = (wgState.hintUsed ? 70 : 100) + wgState.lives * 10;
+            wgState.score += pts; Store.addGlobal(pts, 'wordguess', wgState.score);
+            Sound.good(); burstConfetti();
+            showWgFeedback(`ถูกต้อง! คำตอบคือ "${w}" (+${pts} คะแนน)`, true);
+          }
+        }
+      } else {
+        wgState.lives--; Sound.bad();
+        if (wgState.lives <= 0) {
+          wgState.finished = true;
+          if (Room.mode === 'guest') {
+            Room.sendToHost({ type: 'SUBMIT_ANSWER', multiplier: 0, label: 'หัวใจหมด' });
+            showWgFeedback('หมดหัวใจแล้ว! รอเฉลยเมื่อจบข้อ...', false);
+          } else {
+            showWgFeedback(`หมดหัวใจแล้ว! คำตอบที่ถูกคือ "${w}"`, false);
+          }
+        }
+      }
+      renderWordGuess();
+    }
+
+    function showWgFeedback(msg, ok) {
+      const fb = document.getElementById('wg-feedback');
+      fb.textContent = msg;
+      fb.className = `text-center p-3 rounded-xl text-sm font-medium border ${ok ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-rose-500/15 border-rose-500/40 text-rose-300'}`;
+      fb.classList.remove('hidden');
+    }
+
+    document.getElementById('wg-reveal-letter').addEventListener('click', () => {
+      if (wgState.finished || Room.mode === 'guest') return;
+      const unguessed = [...new Set([...wgState.current.word].filter(ch => !wgState.guessed.has(ch)))];
+      if (!unguessed.length) return;
+      wgState.hintUsed = true;
+      handleGuessLetter(unguessed[Math.floor(Math.random() * unguessed.length)]);
+    });
+    document.getElementById('wg-next').addEventListener('click', () => { if (Room.mode === 'solo') { Sound.click(); pickWordSolo(); } });
+    document.getElementById('wg-category').addEventListener('change', () => { if (Room.mode === 'solo') { Sound.click(); pickWordSolo(); } });
+    window.addEventListener('keydown', (e) => {
+      if (activeView !== 'wordguess' || wgState.finished) return;
+      const k = e.key.toUpperCase();
+      if (/^[A-Z]$/.test(k)) handleGuessLetter(k);
+    });
+    function initWordGuessSolo() {
+      wgState.score = 0;
+      document.getElementById('wg-category').classList.remove('hidden');
+      document.getElementById('wg-solo-controls').classList.remove('hidden');
+      pickWordSolo();
+    }
+
+    // ==================== PROCEDURAL 10,000+ QUESTION GENERATORS ====================
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+      return a;
+    }
+
+    const RIDDLES_STATIC = [
+      { tag: 'ปัญหาเชาวน์', q: 'รถไฟความเร็วสูงวิ่งจากเหนือลงใต้ด้วยความเร็ว 200 กม./ชม. ลมพัดจากตะวันออกไปตะวันตก ควันรถไฟจะลอยไปทางทิศใด?', options: ['ทิศเหนือ', 'ทิศตะวันตก', 'ทิศตะวันตกเฉียงเหนือ', 'ไม่มีควัน'], ans: 3, exp: 'รถไฟความเร็วสูงขับเคลื่อนด้วยพลังงานไฟฟ้า จึงไม่มีควันลอยออกมา!' },
+      { tag: 'ไหวพริบ', q: 'คุณกำลังแข่งวิ่งมาราธอน แล้วคุณวิ่งแซงคนที่อยู่อันดับ 2 มาได้ ตอนนี้คุณอยู่อันดับที่เท่าไร?', options: ['อันดับที่ 1', 'อันดับที่ 2', 'อันดับที่ 3', 'อันดับที่ 4'], ans: 1, exp: 'เมื่อคุณแซงคนที่ 2 คุณก็เข้าไปแทนที่ตำแหน่งของเขา นั่นคือ "อันดับที่ 2"!' },
+      { tag: 'ตรรกะ', q: 'ในตู้ปลามีปลาอยู่ 10 ตัว ต่อมาปลาตายไป 3 ตัว ถามว่าตอนนี้เหลือปลากี่ตัวอยู่ในตู้?', options: ['7 ตัว', '3 ตัว', '10 ตัว', '0 ตัว'], ans: 2, exp: 'ยังคงมีปลาอยู่ในตู้ 10 ตัวเท่าเดิม เพราะปลาที่ตายก็ยังอยู่ในตู้' },
+      { tag: 'ปัญหาเชาวน์', q: 'เดือนไหนในหนึ่งปีที่มี 28 วัน?', options: ['เฉพาะเดือนกุมภาพันธ์', 'เดือนเมษายนและพฤศจิกายน', 'ทุกเดือน', 'ไม่มีเลยในปีอธิกสุรทิน'], ans: 2, exp: 'ทุกเดือนมีอย่างน้อย 28 วันทั้งสิ้น' },
+      { tag: 'ปริศนาคำทาย', q: 'อะไรเอ่ย ไม่มีขาแต่เดินได้ ไม่มีปากแต่บอกเวลาได้?', options: ['นาฬิกา', 'ปฏิทิน', 'เข็มทิศ', 'พัดลม'], ans: 0, exp: 'นาฬิกาเดินได้ด้วยเข็มหรือกลไก และบอกเวลาให้เรารู้ได้' },
+      { tag: 'ตรรกะ', q: 'ถ้าคุณมีไม้ขีด 1 ก้าน แล้วเดินเข้าไปในห้องมืดที่มีตะเกียงน้ำมัน เตาผิง และเทียนไข คุณควรจุดอะไรก่อน?', options: ['ตะเกียงน้ำมัน', 'เทียนไข', 'เตาผิง', 'ไม้ขีด'], ans: 3, exp: 'ก่อนจะจุดอย่างอื่นได้ คุณต้องจุด "ไม้ขีด" เป็นอันดับแรก!' },
+      { tag: 'ปริศนาคำทาย', q: 'อะไรเอ่ย ยิ่งเปียกยิ่งทำให้ตัวเราแห้ง?', options: ['ร่ม', 'ผ้าเช็ดตัว', 'ไดร์เป่าผม', 'เสื้อกันฝน'], ans: 1, exp: 'ผ้าเช็ดตัว ยิ่งเช็ดน้ำจากตัวเรามากเท่าไร ผ้าก็ยิ่งเปียก แต่ตัวเราก็ยิ่งแห้ง!' }
+    ];
+    const NAMES_POOL = ['ต้น', 'ฟ้า', 'บอส', 'มิ้นท์', 'เจ', 'พลอย', 'วิน', 'นนท์', 'กิ๊ฟ', 'ภูมิ', 'ออม', 'ปาล์ม'];
+    const DAYS_TH = ['วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันพฤหัสบดี', 'วันศุกร์', 'วันเสาร์', 'วันอาทิตย์'];
+
+    function generateProceduralRiddle() {
+      const mode = Math.floor(Math.random() * 5);
+      if (mode === 0) {
+        const pills = 3 + Math.floor(Math.random() * 4), mins = [15, 20, 30, 45, 60][Math.floor(Math.random() * 5)];
+        const c = (pills - 1) * mins;
+        const opts = shuffle([`${c} นาที`, `${pills * mins} นาที`, `${Math.max(10, (pills - 2) * mins)} นาที`, `${(pills + 1) * mins} นาที`]);
+        return { tag: 'คณิตเชาวน์', q: `หมอให้ยามา ${pills} เม็ด แล้วสั่งให้กินทุกๆ ${mins} นาที คุณจะใช้เวลานานเท่าไรจึงจะกินยาหมดทั้ง ${pills} เม็ด?`, options: opts, ans: opts.indexOf(`${c} นาที`), exp: `เม็ดแรกกินทันทีที่นาทีที่ 0 จึงมีช่วงห่าง ${pills - 1} ช่วง × ${mins} นาที = ${c} นาที` };
+      } else if (mode === 1) {
+        const name = NAMES_POOL[Math.floor(Math.random() * NAMES_POOL.length)];
+        const opts = shuffle([name, 'สี่', 'ห้า', 'หก']);
+        return { tag: 'ไหวพริบ', q: `พ่อของ "${name}" มีลูก 4 คน คนแรกชื่อ หนึ่ง คนที่สองชื่อ สอง คนที่สามชื่อ สาม ถามว่าลูกคนที่สี่ชื่ออะไร?`, options: opts, ans: opts.indexOf(name), exp: `โจทย์ระบุว่า "พ่อของ ${name}" ดังนั้นลูกคนที่สี่ก็คือ ${name}` };
+      } else if (mode === 2) {
+        const p4 = shuffle(NAMES_POOL).slice(0, 4), askH = Math.random() < 0.5, target = askH ? p4[3] : p4[0], opts = shuffle(p4);
+        return { tag: 'ตรรกะ', q: `${p4[1]} หนักกว่า ${p4[0]} แต่น้อยกว่า ${p4[2]} ส่วน ${p4[3]} หนักกว่า ${p4[2]} ถามว่าใครหนัก${askH ? 'ที่สุด' : 'น้อยที่สุด'}?`, options: opts, ans: opts.indexOf(target), exp: `เรียงจากน้อยไปมาก: ${p4[0]} < ${p4[1]} < ${p4[2]} < ${p4[3]}` };
+      } else if (mode === 3) {
+        const idx = Math.floor(Math.random() * 7), today = DAYS_TH[idx], targetShow = DAYS_TH[(idx + 2) % 7];
+        const opts = shuffle([today, DAYS_TH[(idx + 1) % 7], DAYS_TH[(idx + 3) % 7], DAYS_TH[(idx + 6) % 7]]);
+        return { tag: 'ไหวพริบ', q: `ถ้า "พรุ่งนี้" กลายเป็น "เมื่อวาน" วันนี้จะกลายเป็น ${targetShow} ถามว่าจริงๆ แล้ววันนี้คือวันอะไร?`, options: opts, ans: opts.indexOf(today), exp: `หากวันนี้คือ ${today} พรุ่งนี้คือ ${DAYS_TH[(idx + 1) % 7]} และเมื่อให้เป็นเมื่อวาน วันนี้ก็จะตรงกับ ${targetShow}` };
+      } else {
+        const total = 12 + Math.floor(Math.random() * 25), alive = 3 + Math.floor(Math.random() * 8);
+        const opts = shuffle([`${alive} ตัว`, `${total - alive} ตัว`, `${total} ตัว`, `${alive + 1} ตัว`]);
+        return { tag: 'ตรรกะ', q: `ชาวนามีแกะ ${total} ตัว ต่อมาทุกตัวตายหมดยกเว้น ${alive} ตัว ถามว่าชาวนาเหลือแกะที่ยังมีชีวิตอยู่กี่ตัว?`, options: opts, ans: opts.indexOf(`${alive} ตัว`), exp: `"ทุกตัวตายหมดยกเว้น ${alive} ตัว" แปลว่ายังมีแกะที่รอดชีวิตอยู่ ${alive} ตัว` };
+      }
+    }
+
+    const MILITARY_STATIC = [
+      { tag: 'ประวัติศาสตร์กองทัพไทย', q: 'วันกองทัพไทย ตรงกับวันที่เท่าไรของทุกปี?', options: ['18 มกราคม', '25 มกราคม', '8 เมษายน', '23 ตุลาคม'], ans: 0, exp: 'วันที่ 18 มกราคม เป็นวันยุทธหัตถีของสมเด็จพระนเรศวรมหาราช และเป็นวันกองทัพไทยในปัจจุบัน' },
+      { tag: 'หน่วยรบพิเศษ', q: 'หน่วยบัญชาการสงครามพิเศษทางเรือ (นสร.) ของกองทัพเรือไทย รู้จักกันดีในชื่อเรียกว่าอะไร?', options: ['หน่วยคอมมานโด', 'หน่วยซีล (Navy SEALs)', 'หน่วยรีคอน (Recon)', 'หน่วยเสือคาบดาบ'], ans: 1, exp: 'นสร. หรือ หน่วยซีล เป็นหน่วยรบพิเศษของกองทัพเรือไทย' },
+      { tag: 'เทคโนโลยีทางทหาร', q: 'ระบบ "โซนาร์" (SONAR) ที่ใช้ในเรือรบและเรือดำน้ำ อาศัยคลื่นชนิดใดในการตรวจจับวัตถุใต้น้ำ?', options: ['คลื่นแสงเลเซอร์', 'คลื่นเสียง', 'คลื่นรังสีเอกซ์', 'คลื่นไมโครเวฟ'], ans: 1, exp: 'SONAR ใช้คลื่นเสียงสะท้อนใต้น้ำ เพราะเดินทางในน้ำได้ไกลกว่าคลื่นวิทยุ' },
+      { tag: 'รหัสสื่อสารสากล', q: 'คำว่า "Roger" ในการสื่อสารทางวิทยุของทหารและนักบิน หมายความว่าอย่างไร?', options: ['ขอความช่วยเหลือด่วน', 'ยกเลิกภารกิจ', 'รับทราบข้อความแล้ว', 'กำลังถอยทัพ'], ans: 2, exp: '"Roger" แปลว่า "รับทราบข้อความที่ส่งมาแล้ว"' },
+      { tag: 'ยุทธวิธี', q: 'การทาสีหรือสวมชุดลายพรางให้กลมกลืนกับป่าหรือทะเลทราย เรียกเป็นภาษาอังกฤษว่าอะไร?', options: ['Reconnaissance', 'Camouflage', 'Artillery', 'Logistics'], ans: 1, exp: 'Camouflage คือการพรางตัวเพื่อลดโอกาสในการถูกตรวจจับ' }
+    ];
+    const NATO_ALPHA = { A:'Alpha',B:'Bravo',C:'Charlie',D:'Delta',E:'Echo',F:'Foxtrot',G:'Golf',H:'Hotel',I:'India',J:'Juliett',K:'Kilo',L:'Lima',M:'Mike',N:'November',O:'Oscar',P:'Papa',Q:'Quebec',R:'Romeo',S:'Sierra',T:'Tango',U:'Uniform',V:'Victor',W:'Whiskey',X:'X-ray',Y:'Yankee',Z:'Zulu' };
+    const RANK_EQUIV = [
+      { army: 'พลเอก (พล.อ.)', navy: 'พลเรือเอก (พล.ร.อ.)', air: 'พลอากาศเอก (พล.อ.อ.)' },
+      { army: 'พลโท (พล.ท.)', navy: 'พลเรือโท (พล.ร.ท.)', air: 'พลอากาศโท (พล.อ.ท.)' },
+      { army: 'พลตรี (พล.ต.)', navy: 'พลเรือตรี (พล.ร.ต.)', air: 'พลอากาศตรี (พล.อ.ต.)' },
+      { army: 'พันเอก (พ.อ.)', navy: 'นาวาเอก (น.อ.)', air: 'นาวาอากาศเอก (น.อ.)' },
+      { army: 'พันโท (พ.ท.)', navy: 'นาวาโท (น.ท.)', air: 'นาวาอากาศโท (น.ท.)' },
+      { army: 'พันตรี (พ.ต.)', navy: 'นาวาตรี (น.ต.)', air: 'นาวาอากาศตรี (น.ต.)' },
+      { army: 'ร้อยเอก (ร.อ.)', navy: 'เรือเอก (ร.อ.)', air: 'เรืออากาศเอก (ร.อ.)' },
+      { army: 'ร้อยโท (ร.ท.)', navy: 'เรือโท (ร.ท.)', air: 'เรืออากาศโท (ร.ท.)' },
+      { army: 'ร้อยตรี (ร.ต.)', navy: 'เรือตรี (ร.ต.)', air: 'เรืออากาศตรี (ร.ต.)' },
+      { army: 'จ่าสิบเอก (จ.ส.อ.)', navy: 'พันจ่าเอก (พ.จ.อ.)', air: 'พันจ่าอากาศเอก (พ.อ.อ.)' }
+    ];
+
+    function generateProceduralMilitary() {
+      const mode = Math.floor(Math.random() * 3);
+      if (mode === 0) {
+        const keys = shuffle(Object.keys(NATO_ALPHA)).slice(0, 3), correctStr = keys.map(k => NATO_ALPHA[k]).join(' - ');
+        const makeDecoy = () => keys.map(k => { const vals = Object.values(NATO_ALPHA).filter(v => v !== NATO_ALPHA[k]); return vals[Math.floor(Math.random() * vals.length)]; }).join(' - ');
+        const opts = shuffle([correctStr, makeDecoy(), makeDecoy(), makeDecoy()]);
+        return { tag: 'รหัสสื่อสารสากล (NATO)', q: `ในรหัสวิทยุสื่อสารสากล NATO Phonetic Alphabet รหัส "${keys.join('-')}" อ่านออกเสียงว่าอย่างไร?`, options: opts, ans: opts.indexOf(correctStr), exp: `${keys[0]}=${NATO_ALPHA[keys[0]]}, ${keys[1]}=${NATO_ALPHA[keys[1]]}, ${keys[2]}=${NATO_ALPHA[keys[2]]}` };
+      } else if (mode === 1) {
+        const idx = Math.floor(Math.random() * RANK_EQUIV.length), row = RANK_EQUIV[idx], askNavy = Math.random() < 0.5;
+        const qText = askNavy ? `ยศ "${row.navy}" ของกองทัพเรือ เทียบเท่ากับยศใดในกองทัพบก?` : `ยศ "${row.air}" ของกองทัพอากาศ เทียบเท่ากับยศใดในกองทัพบก?`;
+        const distractors = shuffle(RANK_EQUIV.filter((_, i) => i !== idx)).slice(0, 3).map(r => r.army);
+        const opts = shuffle([row.army, ...distractors]);
+        return { tag: 'ยศทหารไทย', q: qText, options: opts, ans: opts.indexOf(row.army), exp: `${row.army} (ทบ.) เทียบเท่ากับ ${row.navy} (ทร.) และ ${row.air} (ทอ.)` };
+      } else {
+        const dirs = [{ h: 12, label: 'ด้านหน้าตรง' }, { h: 3, label: 'ด้านขวา (90 องศา)' }, { h: 6, label: 'ด้านหลังตรง' }, { h: 9, label: 'ด้านซ้าย (90 องศา)' }, { h: 2, label: 'เฉียงขวาด้านหน้า' }, { h: 10, label: 'เฉียงซ้ายด้านหน้า' }];
+        const pick = dirs[Math.floor(Math.random() * dirs.length)], dist = (1 + Math.floor(Math.random() * 8)) * 100;
+        const others = shuffle(dirs.filter(d => d.h !== pick.h)).slice(0, 3).map(d => d.label);
+        const opts = shuffle([pick.label, ...others]);
+        return { tag: 'ยุทธวิธี & ทิศทาง', q: `เมื่อได้ยินคำสั่ง "พบเป้าหมายที่ ${pick.h} นาฬิกา ระยะ ${dist} เมตร" เป้าหมายอยู่ทางทิศใด?`, options: opts, ans: opts.indexOf(pick.label), exp: `ระบบนาฬิกา (Clock Code) ใช้ 12 นาฬิกาเป็นด้านหน้าตรง ดังนั้น ${pick.h} นาฬิกาคือ "${pick.label}"` };
+      }
+    }
+
+    const usedQuestionHashes = new Set();
+    function buildUniqueQuizSet(type, count = 10) {
+      const result = [], staticList = shuffle(type === 'riddles' ? RIDDLES_STATIC : MILITARY_STATIC);
+      let sIdx = 0, guard = 0;
+      while (result.length < count && guard < 300) {
+        guard++;
+        const item = (sIdx < staticList.length && Math.random() < 0.35) ? staticList[sIdx++] : (type === 'riddles' ? generateProceduralRiddle() : generateProceduralMilitary());
+        if (usedQuestionHashes.has(item.q)) continue;
+        usedQuestionHashes.add(item.q);
+        if (usedQuestionHashes.size > 5000) usedQuestionHashes.clear();
+        result.push(item);
+      }
+      return result;
+    }
+
+    // ==================== QUIZ STATE & RENDERING ====================
+    let quizState = { type: 'riddles', questions: [], index: 0, score: 0, correctCount: 0, answered: false };
+
+    function setupQuizHeader(type, roundIdx = 0, totalRounds = 10, timeLimit = null) {
+      const isMil = type === 'military';
+      const titleEl = document.getElementById('quiz-title');
+      titleEl.className = `text-2xl font-bold flex items-center gap-2 ${isMil ? 'text-lime-400' : 'text-violet-400'}`;
+      titleEl.innerHTML = isMil ? '<i data-lucide="shield-alert" class="w-6 h-6"></i> เกมส์ถามคำถามเกี่ยวกับทหาร' : '<i data-lucide="brain" class="w-6 h-6"></i> เกมส์ทายปัญหาเชาวน์';
+      document.getElementById('quiz-subtitle').textContent = Room.isMulti() ? 'ตอบให้เร็วที่สุดเพื่อรับคะแนนสูงสุด!' : (isMil ? 'สุ่มโจทย์ใหม่ไม่ซ้ำ 10 ข้อต่อรอบ' : 'ฝึกไหวพริบและตรรกะ 10 ข้อต่อรอบ');
+      document.getElementById('quiz-progress-bar').className = `h-full transition-all duration-300 ${isMil ? 'bg-lime-500' : 'bg-violet-500'}`;
+      document.getElementById('quiz-next-btn').className = `px-5 py-2.5 rounded-xl font-semibold text-white flex items-center gap-1.5 transition-colors ${isMil ? 'bg-lime-600 hover:bg-lime-500' : 'bg-violet-600 hover:bg-violet-500'}`;
+      document.getElementById('quiz-replay-btn').className = `px-5 py-2.5 rounded-xl font-semibold text-white flex items-center gap-2 transition-colors ${isMil ? 'bg-lime-600 hover:bg-lime-500' : 'bg-violet-600 hover:bg-violet-500'}`;
+
+      const tBadge = document.getElementById('quiz-timer-badge');
+      if (timeLimit) { tBadge.classList.remove('hidden'); tBadge.textContent = `${timeLimit}s`; }
+      else { tBadge.classList.add('hidden'); }
+
+      document.getElementById('quiz-question-card').classList.remove('hidden');
+      document.getElementById('quiz-summary-card').classList.add('hidden');
+      lucide.createIcons();
+    }
+
+    function initQuizSolo(type) {
+      quizState.type = type;
+      quizState.questions = buildUniqueQuizSet(type, 10);
+      quizState.index = 0; quizState.score = 0; quizState.correctCount = 0; quizState.answered = false;
+      setupQuizHeader(type);
+      renderQuizQuestion(0, 10);
+    }
+
+    function renderQuizQuestion(displayIdx = quizState.index, displayTotal = quizState.questions.length) {
+      const qObj = quizState.questions[quizState.index];
+      quizState.answered = false;
+
+      document.getElementById('quiz-progress-badge').textContent = `ข้อ ${displayIdx + 1} / ${displayTotal}`;
+      document.getElementById('quiz-progress-bar').style.width = `${((displayIdx + 1) / displayTotal) * 100}%`;
+      document.getElementById('quiz-tag').textContent = qObj.tag;
+      document.getElementById('quiz-score').textContent = quizState.score;
+      document.getElementById('quiz-question-text').textContent = qObj.q;
+
+      document.getElementById('quiz-explanation').classList.add('hidden');
+      document.getElementById('quiz-next-wrap').classList.add('hidden');
+      document.getElementById('quiz-next-wrap').classList.remove('flex');
+
+      const optsWrap = document.getElementById('quiz-options');
+      optsWrap.innerHTML = '';
+      const labels = ['ก', 'ข', 'ค', 'ง'];
+      qObj.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'w-full text-left p-4 rounded-xl bg-slate-800/85 hover:bg-slate-700/80 border border-slate-700 text-slate-100 flex items-center gap-3 transition-all';
+        btn.innerHTML = `<span class="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center text-sm font-bold text-slate-300 shrink-0">${labels[idx]}</span>
+          <span class="text-sm sm:text-base">${optText}</span>`;
+        btn.addEventListener('click', () => handleQuizAnswer(idx));
+        optsWrap.appendChild(btn);
+      });
+    }
+
+    function handleQuizAnswer(chosenIdx) {
+      if (quizState.answered) return;
+      quizState.answered = true;
+      const qObj = quizState.questions[quizState.index], isCorrect = chosenIdx === qObj.ans;
+
+      const btns = document.getElementById('quiz-options').querySelectorAll('button');
+      btns.forEach((b, idx) => {
+        b.disabled = true;
+        if (Room.mode === 'guest') {
+          if (idx === chosenIdx) b.className = 'w-full text-left p-4 rounded-xl bg-indigo-500/25 border-2 border-indigo-400 text-indigo-100 flex items-center gap-3';
+          else b.className = 'w-full text-left p-4 rounded-xl bg-slate-900/50 border border-slate-800 text-slate-500 flex items-center gap-3';
+        } else {
+          if (idx === qObj.ans) b.className = 'w-full text-left p-4 rounded-xl bg-emerald-500/20 border-2 border-emerald-400 text-emerald-200 flex items-center gap-3';
+          else if (idx === chosenIdx) b.className = 'w-full text-left p-4 rounded-xl bg-rose-500/20 border-2 border-rose-400 text-rose-200 flex items-center gap-3';
+          else b.className = 'w-full text-left p-4 rounded-xl bg-slate-900/50 border border-slate-800 text-slate-500 flex items-center gap-3';
+        }
+      });
+
+      if (Room.mode === 'guest') {
+        Sound.click();
+        Room.sendToHost({ type: 'SUBMIT_ANSWER', multiplier: isCorrect ? 1 : 0, label: isCorrect ? 'ตอบถูก' : 'ตอบผิด' });
+        const expBox = document.getElementById('quiz-explanation'), expTitle = document.getElementById('quiz-exp-title');
+        expBox.classList.remove('hidden');
+        expBox.className = 'rounded-xl p-4 text-sm leading-relaxed border bg-indigo-500/10 border-indigo-500/30';
+        expTitle.className = 'font-bold mb-1 text-indigo-300';
+        expTitle.textContent = '✓ ส่งคำตอบแล้ว!';
+        document.getElementById('quiz-exp-body').textContent = 'กำลังรอเพื่อนคนอื่นตอบให้ครบ หรือรอหมดเวลาเพื่อดูเฉลยพร้อมกัน...';
+        return;
+      }
+
+      const expBox = document.getElementById('quiz-explanation'), expTitle = document.getElementById('quiz-exp-title');
+      expBox.classList.remove('hidden');
+      if (isCorrect) {
+        quizState.correctCount++; quizState.score += 100; Store.addGlobal(100, quizState.type, quizState.score);
+        Sound.good();
+        expBox.className = 'rounded-xl p-4 text-sm leading-relaxed border bg-emerald-500/10 border-emerald-500/30';
+        expTitle.className = 'font-bold mb-1 text-emerald-300';
+        expTitle.textContent = '✓ ถูกต้อง! (+100 คะแนน)';
+      } else {
+        Sound.bad();
+        expBox.className = 'rounded-xl p-4 text-sm leading-relaxed border bg-rose-500/10 border-rose-500/30';
+        expTitle.className = 'font-bold mb-1 text-rose-300';
+        expTitle.textContent = '✕ ยังไม่ถูกนะ';
+      }
+      document.getElementById('quiz-exp-body').textContent = qObj.exp;
+      document.getElementById('quiz-score').textContent = quizState.score;
+
+      const nextWrap = document.getElementById('quiz-next-wrap');
+      nextWrap.classList.remove('hidden'); nextWrap.classList.add('flex');
+      document.getElementById('quiz-next-btn').querySelector('span').textContent =
+        quizState.index + 1 >= quizState.questions.length ? 'ดูสรุปผลคะแนน' : 'ข้อถัดไป';
+    }
+
+    document.getElementById('quiz-next-btn').addEventListener('click', () => {
+      Sound.click(); quizState.index++;
+      if (quizState.index >= quizState.questions.length) showQuizSummary();
+      else renderQuizQuestion();
+    });
+
+    function showQuizSummary() {
+      document.getElementById('quiz-question-card').classList.add('hidden');
+      document.getElementById('quiz-summary-card').classList.remove('hidden');
+      const c = quizState.correctCount, total = quizState.questions.length, isMil = quizState.type === 'military';
+      let rank = '';
+      if (isMil) {
+        if (c >= 9) rank = 'พลเอก (ผู้บัญชาการสูงสุด)';
+        else if (c >= 7) rank = 'พันเอก (ผู้บังคับการกรม)';
+        else if (c >= 5) rank = 'ร้อยเอก (ผู้บังคับกองร้อย)';
+        else if (c >= 3) rank = 'สิบเอก (ผู้บังคับหมู่)';
+        else rank = 'พลทหารใหม่ (ต้องฝึกเพิ่ม!)';
+      } else {
+        if (c >= 9) rank = 'จอมปราชญ์ไหวพริบขั้นเทพ';
+        else if (c >= 7) rank = 'นักคิดหัวไวตัวจริง';
+        else if (c >= 5) rank = 'นักไขปริศนามือดี';
+        else rank = 'มือใหม่หัดลับสมอง';
+      }
+      const iconWrap = document.getElementById('quiz-rank-icon');
+      iconWrap.className = `w-20 h-20 mx-auto rounded-2xl flex items-center justify-center ${isMil ? 'bg-lime-500/20 text-lime-400 border border-lime-500/40' : 'bg-violet-500/20 text-violet-400 border border-violet-500/40'}`;
+      iconWrap.innerHTML = `<i data-lucide="${c >= 7 ? 'award' : 'medal'}" class="w-10 h-10"></i>`;
+      document.getElementById('quiz-rank-title').textContent = rank;
+      document.getElementById('quiz-summary-stats').textContent = `ตอบถูก ${c} จาก ${total} ข้อ • คะแนนรวม ${quizState.score.toLocaleString()} คะแนน`;
+      if (c >= 7) burstConfetti();
+      lucide.createIcons();
+    }
+
+    document.getElementById('quiz-replay-btn').addEventListener('click', () => { Sound.click(); initQuizSolo(quizState.type); });
+    document.getElementById('quiz-lobby-btn').addEventListener('click', () => { Sound.click(); showView('lobby'); });
+
+    // ==================== INIT & QR HASH AUTO-JOIN ====================
+    window.onload = () => {
+      updateLobbyScores();
+      try {
+        const hash = window.location.hash || '';
+        const match = hash.match(/#join=(\d{6})/);
+        if (match) {
+          document.getElementById('join-pin-input').value = match[1];
+          showView('multi-choice');
+          document.getElementById('join-name-input').focus();
+          return;
+        }
+      } catch (_) {}
+      showView('welcome');
+    };
+  </script>
+</body>
+</html>
